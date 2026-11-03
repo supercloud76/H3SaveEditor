@@ -58,6 +58,11 @@ public sealed class BuildingGraphView : Panel
         ResizeRedraw = true;
         AutoScroll = true;
         BackColor = SystemColors.Window;
+        // The picture is drawn by hand, so Windows moving the old screen content sideways when a scrollbar
+        // is dragged is not enough: only the newly uncovered strip would be drawn, and the boxes the picture
+        // already showed stay behind as copies. Asking for the whole picture after any scroll is what stops
+        // that. The scroll messages also carry the wheel, so scrolling that way stays clean too.
+        Scroll += (_, _) => Invalidate();
     }
 
     /// <summary>Give the picture its content. An empty list draws the placeholder text instead.</summary>
@@ -317,7 +322,10 @@ public sealed class BuildingGraphView : Panel
         }
 
         int bottom = topOfRow[levels[levels.Count - 1]] + heightOfRow[levels[levels.Count - 1]];
-        AutoScrollMinSize = new Size(canvas, Math.Max(0, bottom + headroom));
+        var needed = new Size(canvas, Math.Max(0, bottom + headroom));
+        // Writing the scroll size makes Windows move the scroll thumb, so writing it when nothing changed is
+        // what makes a thumb being dragged jump around. Only write it when the picture really changed size.
+        if (AutoScrollMinSize != needed) AutoScrollMinSize = needed;
     }
 
     protected override void OnPaint(PaintEventArgs e)
