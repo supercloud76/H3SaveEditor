@@ -176,7 +176,7 @@ public class MainForm : Form
 
     public MainForm(string[] args)
     {
-        Text = "h3sed";
+        Text = AppTitle;
         MinimumSize = new Size(S(640), S(480));
 
         TbOpen.Text = I18n.T("Open...");
@@ -357,6 +357,10 @@ public class MainForm : Form
         }
         base.OnFormClosing(e);
     }
+
+    /// <summary>Title bar text. The English wording is the translation key, so the po file can
+    /// carry a localized product name; the file name is appended by the callers that have one.</summary>
+    private static string AppTitle => I18n.T("Heroes3 Savegame Editor");
 
     private static string SettingsPath =>
         Environment.GetEnvironmentVariable("H3SED_SETTINGS_PATH")
@@ -2199,7 +2203,7 @@ public class MainForm : Form
         {
             var sf = new Savefile(path);
             Sf = sf; FilePath = path;
-            Text = "h3sed - " + Path.GetFileName(path);
+            Text = AppTitle + " - " + Path.GetFileName(path);
             MapNameLabel.Text = I18n.T("Map") + ": " + sf.GetMapData("name");
             MapVersionLabel.Text = I18n.T("Game version") + ": " + sf.GetMapData("game");
             MapDesc.Text = NormalizeNewlines(sf.GetMapData("desc"));
@@ -2308,7 +2312,7 @@ public class MainForm : Form
             var backup = Savefile.CreateDailyBackup(target);
             Sf.Realize();
             Sf.Write(target);
-            Text = "h3sed - " + Path.GetFileName(target);
+            Text = AppTitle + " - " + Path.GetFileName(target);
             PopulateHeroList();
             PopulateTownList();
             StatusLabel.Text = StatusLine(target) + (backup != null ? " (" + I18n.TF("backup: {0}", backup) + ")" : "");

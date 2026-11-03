@@ -182,6 +182,9 @@ msgstr "英雄"
 msgid "Heroes 3 savegames"
 msgstr "英雄无敌3存档"
 
+msgid "Heroes3 Savegame Editor"
+msgstr "Heroes3存档修改器"
+
 msgid "Insert blank"
 msgstr "插入空行"
 
@@ -418,8 +421,8 @@ msgstr "已更新 {0}：保留 {1} 条，新增 {2} 条，移除 {3} 条"
 msgid "Upgrade/downgrade to"
 msgstr "升级/降级为"
 
-msgid "Use H3sed.Gui.exe for the graphical editor."
-msgstr "图形界面编辑器请使用 H3sed.Gui.exe。"
+msgid "Use H3SaveEditor.exe for the graphical editor."
+msgstr "图形界面编辑器请使用 H3SaveEditor.exe。"
 
 msgid "Visiting hero"
 msgstr "访问英雄"

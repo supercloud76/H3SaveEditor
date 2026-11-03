@@ -22,14 +22,14 @@ H3sed.sln：
 
 H3sed.slnx 要 SDK 9.0.200 以上才读得了，用 9.0.103 时别拿它构建。产出：
 
-    src\H3sed.Gui\bin\Debug\net9.0-windows\H3sed.Gui.exe
+    src\H3sed.Gui\bin\Debug\net9.0-windows\H3SaveEditor.exe
     src\H3sed.Cli\bin\Debug\net9.0-windows\H3sed.Cli.exe
 
 翻译文件与数据名对照会随构建复制到输出目录的 i18n\，所以改了翻译必须重新构建。
 
 ## 图形界面
 
-    H3sed.Gui.exe [SAVEGAME]        双击打开，或带存档路径启动
+    H3SaveEditor.exe [SAVEGAME]        双击打开，或带存档路径启动
 
 工具栏三个按钮：打开、保存、另存为。下面依次是地图信息区（地图名、游戏版本、可滚动的
 地图描述）、左侧列表、右侧编辑器、底部状态栏。没打开存档时这些区域也显示，只是内容为空。

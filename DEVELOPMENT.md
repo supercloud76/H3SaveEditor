@@ -52,9 +52,9 @@ unicode_escape 反转义，那样中文会变乱码。
 
 只在 --selftest / --screenshot 下生效，用于无界面回归：
 
-    H3sed.Gui.exe --selftest SAVEGAME         无窗口建全部界面并读档，退出码 0 即通过
-    H3sed.Gui.exe --screenshot PNG SAVEGAME   把窗口移到屏幕外真实渲染后存图
-    H3sed.Gui.exe --settings-test             打印读到的窗口与列宽配置
+    H3SaveEditor.exe --selftest SAVEGAME         无窗口建全部界面并读档，退出码 0 即通过
+    H3SaveEditor.exe --screenshot PNG SAVEGAME   把窗口移到屏幕外真实渲染后存图
+    H3SaveEditor.exe --settings-test             打印读到的窗口与列宽配置
 
     H3SED_TEST_ALL=path         跑一遍覆盖所有编辑区的批量修改并另存
     H3SED_TEST_SAVE=path        改攻击力 +3、应用、另存
@@ -121,4 +121,4 @@ i18n extract 出来的 pot 与仓库里的一致；zh-cn.po 空译文 0；names 
 压缩包内保留一层 h3sed-cs\，解压不会散一地。这是框架依赖版，包约 0.5 MB，运行需要装
 .NET 9 的 Windows 桌面运行时；要免安装版，两条 publish 都加 -r win-x64 --self-contained，
 代价是一百多 MB。打完包把 zip 解压到临时目录，在解压结果里跑 H3sed.Cli.exe langs 和
-H3sed.Gui.exe --selftest 11.GM1，都应为 rc=0 并列出 215 个英雄。
+H3SaveEditor.exe --selftest 11.GM1，都应为 rc=0 并列出 215 个英雄。

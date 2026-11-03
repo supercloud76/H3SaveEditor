@@ -185,6 +185,9 @@ msgstr ""
 msgid "Heroes 3 savegames"
 msgstr ""
 
+msgid "Heroes3 Savegame Editor"
+msgstr ""
+
 msgid "Insert blank"
 msgstr ""
 
@@ -420,7 +423,7 @@ msgstr ""
 msgid "Upgrade/downgrade to"
 msgstr ""
 
-msgid "Use H3sed.Gui.exe for the graphical editor."
+msgid "Use H3SaveEditor.exe for the graphical editor."
 msgstr ""
 
 msgid "Visiting hero"

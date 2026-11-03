@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows</TargetFramework>
+  <!-- The shipped program is H3SaveEditor.exe; the project and namespaces stay H3sed.Gui. -->
+  <AssemblyName>H3SaveEditor</AssemblyName>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>

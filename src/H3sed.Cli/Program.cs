@@ -36,7 +36,7 @@ switch (command)
     case "langs": RunLangs(); break;
     case "i18n": RunI18n(tail); break;
     case "gui":
-        Console.WriteLine(I18n.T("Use H3sed.Gui.exe for the graphical editor."));
+        Console.WriteLine(I18n.T("Use H3SaveEditor.exe for the graphical editor."));
         break;
     case "-v":
     case "--version":
