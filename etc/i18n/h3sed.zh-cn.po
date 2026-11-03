@@ -141,7 +141,7 @@ msgid "Experience"
 msgstr "经验值"
 
 msgid "Expert"
-msgstr "专家级"
+msgstr "高级"
 
 msgid "Faction"
 msgstr "阵营"
