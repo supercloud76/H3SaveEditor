@@ -2728,8 +2728,9 @@ public class MainForm : Form
 
 
     /// <summary>Hook: print the boxes and levels of the picture drawn for one building, or, with ":down",
-    /// the model's dependents ("townIndex:bit[:down]"). The default prints exactly what the picture is
-    /// built from, so a level placed wrongly or an arrow missing fails here.</summary>
+    /// the model's dependents, or, with ":geom", whether that picture is laid out the way it should be
+    /// ("townIndex:bit[:down|:geom]"). The default prints exactly what the picture is built from, so a level
+    /// placed wrongly or an arrow missing fails here.</summary>
     public string TestBuildingGraph(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
@@ -2757,6 +2758,8 @@ public class MainForm : Form
             foreach (var n in GraphNodes(race, town.Buildings, bit, true)) Flat(n, 0);
             return "bit " + bit + " dependents " + town.Name + "\n" + string.Join("\n", lines);
         }
+        if (parts.Length > 2 && parts[2] == "geom")
+            return "bit " + bit + " geometry " + BuildingGraph.TestGeometry();
         return "bit " + bit + " graph " + town.Name + " boxes=" + GraphItems.Count +
                " placed=" + placed + " edges=" + GraphEdges.Count + "\n" + GraphLines();
     }

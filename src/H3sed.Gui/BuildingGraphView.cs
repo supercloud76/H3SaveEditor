@@ -5,10 +5,13 @@ using System.Windows.Forms;
 namespace H3sed.Gui;
 
 /// <summary>What a chosen building depends on, drawn as a graph rather than as indented lines: one box per
-/// building, an arrow from each box to the one that needs it, and levels running top down, so the box that
-/// was picked sits at the bottom of its own picture and everything above it has to exist first. Nothing
-/// past the picked building is drawn. Boxes are placed for the width the panel has and wrap into more rows,
-/// and the picture scrolls when it does not fit. Every measure comes from the screen DPI.</summary>
+/// building, an arrow from each box to the one that needs it, and the levels of prerequisites running top
+/// down, so the box that was picked sits at the bottom of its own picture and everything above it has to
+/// exist first. Nothing past the picked building is drawn. Each level is a row of boxes of its own and the
+/// whole row is centered in the panel. An arrow that has to pass several levels runs through a narrow blank
+/// slot kept free in every row it crosses, and the horizontal part of an arrow gets a line of its own in the
+/// gap between two rows, so arrows never lie on top of each other and never cut through a box. When the
+/// picture is wider than the panel it scrolls sideways. Every measure comes from the screen DPI.</summary>
 public sealed class BuildingGraphView : Panel
 {
     /// <summary>One box: the building, how deep it sits in the chain of prerequisites, and what to show.</summary>
@@ -44,6 +47,9 @@ public sealed class BuildingGraphView : Panel
     private string EmptyText = "";
     private Font? BoldFace;
     private Dictionary<int, Rectangle> Boxes = new();
+    private List<List<Point>> ArrowPaths = new();
+    // How wide the picture was made last time, so a test can check that every row really is centered.
+    private int CanvasWidth;
     private bool Laying;
 
     public BuildingGraphView()
@@ -85,34 +91,233 @@ public sealed class BuildingGraphView : Panel
         Invalidate();
     }
 
-    /// <summary>Place the boxes level by level in reading order, wrapping to the width available. The name
-    /// avoids Layout, which is an event every control already has. The
-    /// positions stay in content coordinates and OnPaint shifts them by the scroll position.</summary>
+    /// <summary>Work out where every box goes and how every arrow is drawn. The name avoids Layout, which is
+    /// an event every control already has. The positions stay in content coordinates and OnPaint shifts them
+    /// by the scroll position.</summary>
     private void PlaceBoxes()
     {
         Boxes = new Dictionary<int, Rectangle>();
-        int pad = S(6), gapX = S(12), gapY = S(30), left = S(12);
-        int y = S(10), rowH = 0;
-        int right = Math.Max(left + S(80), ClientSize.Width) - S(14);
-        foreach (var group in Items.GroupBy(n => n.Level).OrderBy(g => g.Key))
+        ArrowPaths = new List<List<Point>>();
+        if (Items.Count == 0)
         {
-            int x = left;
-            foreach (var n in group.OrderBy(m => m.Bit))
+            AutoScrollMinSize = new Size(0, 0);
+            return;
+        }
+
+        var items = Items.Select(n => n with { Level = Math.Max(0, n.Level) }).ToList();
+        var byBit = items.ToDictionary(n => n.Bit);
+
+        // Step one: one row per level. An arrow that spans more than one level is given a blank slot in every
+        // row it crosses, so the part of the arrow that drops down runs through that empty space instead of
+        // through a box. A blank slot is numbered negative; a real building is its bit, which is never
+        // negative, so the two can never be mixed up.
+        var rows = new SortedDictionary<int, List<int>>();
+        var before = new Dictionary<int, List<int>>();
+        var after = new Dictionary<int, List<int>>();
+        var routes = new List<(int From, int To, int FromLevel, int[] Slots)>();
+        int nextSlot = -1;
+
+        void OpenRow(int level)
+        {
+            if (!rows.TryGetValue(level, out var list)) rows[level] = list = new List<int>();
+        }
+
+        void Join(int from, int to)
+        {
+            if (!before.TryGetValue(to, out var list)) before[to] = list = new List<int>();
+            list.Add(from);
+            if (!after.TryGetValue(from, out var other)) after[from] = other = new List<int>();
+            other.Add(to);
+        }
+
+        foreach (var n in items)
+        {
+            OpenRow(n.Level);
+            if (!rows[n.Level].Contains(n.Bit)) rows[n.Level].Add(n.Bit);
+        }
+        foreach (var (from, to) in Edges)
+        {
+            if (!byBit.TryGetValue(from, out var a) || !byBit.TryGetValue(to, out var b) || b.Level <= a.Level)
             {
+                routes.Add((from, to, 0, Array.Empty<int>()));
+                continue;
+            }
+            var chain = new List<int>();
+            int previous = from;
+            for (int level = a.Level + 1; level < b.Level; level++)
+            {
+                OpenRow(level);
+                int slot = nextSlot--;
+                rows[level].Add(slot);
+                Join(previous, slot);
+                chain.Add(slot);
+                previous = slot;
+            }
+            Join(previous, to);
+            chain.Add(to);
+            routes.Add((from, to, a.Level, chain.ToArray()));
+        }
+        var levels = rows.Keys.ToList();
+
+        // Step two: order each row by the average place of the boxes it is joined to, sweeping downwards and
+        // then upwards, which keeps the arrows short and untangled. A box or slot with nothing joined to it
+        // keeps the place it already has.
+        var place = new Dictionary<int, double>();
+        foreach (var list in rows.Values)
+            for (int i = 0; i < list.Count; i++) place[list[i]] = i;
+
+        double NeighbourPlace(int id, bool downwards)
+        {
+            var joined = downwards ? before : after;
+            if (!joined.TryGetValue(id, out var list) || list.Count == 0) return double.MaxValue;
+            double total = 0;
+            int found = 0;
+            foreach (var other in list)
+                if (place.TryGetValue(other, out var where)) { total += where; found++; }
+            return found == 0 ? double.MaxValue : total / found;
+        }
+
+        for (int pass = 0; pass < 4; pass++)
+        {
+            bool downwards = pass % 2 == 0;
+            for (int i = 0; i < levels.Count; i++)
+            {
+                int level = downwards ? levels[i] : levels[levels.Count - 1 - i];
+                var sorted = rows[level]
+                    .Select(id => (id, order: NeighbourPlace(id, downwards)))
+                    .OrderBy(t => t.order)
+                    .Select(t => t.id)
+                    .ToList();
+                rows[level] = sorted;
+                for (int k = 0; k < sorted.Count; k++) place[sorted[k]] = k;
+            }
+        }
+
+        // Step three: measure every box and every blank slot.
+        int pad = S(6), gapX = S(14), marginX = S(16), headroom = S(14);
+        var wide = new Dictionary<int, int>();
+        var tall = new Dictionary<int, int>();
+        foreach (var list in rows.Values)
+            foreach (var id in list)
+            {
+                if (!byBit.TryGetValue(id, out var n))
+                {
+                    wide[id] = S(12);
+                    tall[id] = 0;
+                    continue;
+                }
                 var face = n.Picked ? BoldFace ?? Font : Font;
                 var size = TextRenderer.MeasureText(n.Name, face, new Size(0, 0),
                     TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                int w = Math.Max(S(48), size.Width + 2 * pad);
-                int h = Math.Max(S(24), size.Height + 2 * pad);
-                if (x > left && x + w > right) { y += rowH + S(10); rowH = 0; x = left; }
-                Boxes[n.Bit] = new Rectangle(x, y, w, h);
-                x += w + gapX;
-                rowH = Math.Max(rowH, h);
+                wide[id] = Math.Max(S(48), size.Width + 2 * pad);
+                tall[id] = Math.Max(S(24), size.Height + 2 * pad);
             }
-            y += rowH + gapY;
-            rowH = 0;
+
+        int RowWidth(int level)
+        {
+            var list = rows[level];
+            return list.Sum(id => wide[id]) + gapX * Math.Max(0, list.Count - 1);
         }
-        AutoScrollMinSize = new Size(0, Math.Max(0, y));
+
+        int RowHeight(int level)
+        {
+            int height = 0;
+            foreach (var id in rows[level]) height = Math.Max(height, tall[id]);
+            return height;
+        }
+
+        // Step four: count how many horizontal lines the gap above a row has to carry, and make that gap tall
+        // enough that every one of them gets a line of its own. That is what stops arrows overlapping.
+        var crossings = new Dictionary<int, int>();
+        foreach (var e in routes)
+        {
+            if (e.Slots.Length == 0) continue;
+            for (int level = e.FromLevel + 1; level <= e.FromLevel + e.Slots.Length; level++)
+                crossings[level] = crossings.TryGetValue(level, out int count) ? count + 1 : 1;
+        }
+
+        int GapHeight(int level)
+        {
+            int lines = crossings.TryGetValue(level, out int count) ? count : 0;
+            return lines <= 0 ? S(24) : S(12) + lines * S(9);
+        }
+
+        // Step five: the picture is as wide as the widest row plus its margins, or as wide as the panel when
+        // the panel is wider. Each row is then slid so that the boxes in it sit in the middle of that width,
+        // which is what centers the whole drawing instead of leaving it against the left edge. The blank slots
+        // are not part of what gets centered, but the picture is wide enough to hold them, so sliding a row
+        // never pushes one of them out of view.
+        int widestRow = 0;
+        foreach (var level in levels) widestRow = Math.Max(widestRow, RowWidth(level));
+        int canvas = Math.Max(widestRow + 2 * marginX, ClientSize.Width);
+        CanvasWidth = canvas;
+        var middle = new Dictionary<int, int>();
+        var topOfRow = new Dictionary<int, int>();
+        var heightOfRow = new Dictionary<int, int>();
+        int top = headroom;
+        for (int i = 0; i < levels.Count; i++)
+        {
+            int level = levels[i];
+            if (i > 0) top += GapHeight(level);
+            var list = rows[level];
+            int height = RowHeight(level);
+            var start = new Dictionary<int, int>();
+            int x = 0;
+            foreach (var id in list)
+            {
+                start[id] = x;
+                x += wide[id] + gapX;
+            }
+            int leftEdge = int.MaxValue, rightEdge = int.MinValue;
+            foreach (var id in list)
+                if (byBit.ContainsKey(id))
+                {
+                    leftEdge = Math.Min(leftEdge, start[id]);
+                    rightEdge = Math.Max(rightEdge, start[id] + wide[id]);
+                }
+            if (leftEdge == int.MaxValue) { leftEdge = 0; rightEdge = x - gapX; }
+            int shift = (canvas - (rightEdge - leftEdge)) / 2 - leftEdge;
+            foreach (var id in list)
+            {
+                int at = start[id] + shift;
+                if (byBit.ContainsKey(id)) Boxes[id] = new Rectangle(at, top, wide[id], height);
+                middle[id] = at + wide[id] / 2;
+            }
+            topOfRow[level] = top;
+            heightOfRow[level] = height;
+            top += height;
+        }
+
+        // Step six: draw each arrow as down, then across in the gap, then down again for every level it
+        // passes, ending with the point touching the top of the box that needs it. Inside one gap the arrows
+        // are numbered in turn, so each one keeps to its own line.
+        var nextLine = new Dictionary<int, int>();
+        foreach (var e in routes)
+        {
+            var path = new List<Point>();
+            if (e.Slots.Length > 0 && Boxes.TryGetValue(e.From, out var from))
+            {
+                int runX = from.X + from.Width / 2;
+                path.Add(new Point(runX, from.Bottom));
+                for (int i = 0; i < e.Slots.Length; i++)
+                {
+                    int level = e.FromLevel + 1 + i;
+                    int lines = crossings.TryGetValue(level, out int count) ? Math.Max(1, count) : 1;
+                    int index = nextLine.TryGetValue(level, out int used) ? Math.Min(used, lines - 1) : 0;
+                    nextLine[level] = index + 1;
+                    int y = topOfRow[level] - GapHeight(level) + S(12) + index * S(9);
+                    int targetX = middle[e.Slots[i]];
+                    path.Add(new Point(runX, y));
+                    path.Add(new Point(targetX, y));
+                    runX = targetX;
+                }
+                if (Boxes.TryGetValue(e.To, out var to)) path.Add(new Point(runX, to.Top));
+            }
+            ArrowPaths.Add(path);
+        }
+
+        int bottom = topOfRow[levels[levels.Count - 1]] + heightOfRow[levels[levels.Count - 1]];
+        AutoScrollMinSize = new Size(canvas, Math.Max(0, bottom + headroom));
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -127,7 +332,7 @@ public sealed class BuildingGraphView : Panel
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             return;
         }
-        foreach (var (from, to) in Edges) Arrow(g, from, to);
+        foreach (var path in ArrowPaths) Arrow(g, path);
         foreach (var n in Items)
         {
             if (!Boxes.TryGetValue(n.Bit, out var r)) continue;
@@ -142,26 +347,26 @@ public sealed class BuildingGraphView : Panel
         }
     }
 
-    /// <summary>An arrow from one box to the box that needs it: down, across, down, with the head touching
-    /// the top of the target.</summary>
-    private void Arrow(Graphics g, int from, int to)
+    /// <summary>An arrow made of the lines PlaceBoxes worked out, with its point at the top of the box that
+    /// needs the building at the other end.</summary>
+    private void Arrow(Graphics g, List<Point> path)
     {
-        if (!Boxes.TryGetValue(from, out var a) || !Boxes.TryGetValue(to, out var b)) return;
+        if (path.Count < 2) return;
+        // Points repeat where an arrow goes straight down through its slots; drawing those would add nothing.
+        var kept = new List<Point>();
+        foreach (var p in path)
+            if (kept.Count == 0 || kept[kept.Count - 1] != p) kept.Add(p);
+        if (kept.Count < 2) return;
         using var pen = new Pen(LineColour, Math.Max(1, S(1)));
-        int sx = a.X + a.Width / 2, sy = a.Bottom;
-        int tx = b.X + b.Width / 2, ty = b.Top;
-        if (ty > sy)
-        {
-            int mid = sy + (ty - sy) / 2;
-            g.DrawLines(pen, new[] { new Point(sx, sy), new Point(sx, mid), new Point(tx, mid), new Point(tx, ty) });
-        }
-        else g.DrawLine(pen, sx, sy, tx, ty);
+        var points = kept.ToArray();
+        g.DrawLines(pen, points);
+        var tip = points[points.Length - 1];
         int head = Math.Max(4, S(5));
         g.FillPolygon(Brushes.Gray, new[]
         {
-            new Point(tx, ty),
-            new Point(tx - head / 2, ty - head),
-            new Point(tx + head / 2, ty - head),
+            tip,
+            new Point(tip.X - head / 2, tip.Y - head),
+            new Point(tip.X + head / 2, tip.Y - head),
         });
     }
 
@@ -175,5 +380,54 @@ public sealed class BuildingGraphView : Panel
                 NodeClicked?.Invoke(n.Bit);
                 return;
             }
+    }
+
+    /// <summary>Say whether the layout just worked out is the one the picture is meant to show: boxes apart
+    /// from each other, no two arrow lines at the same height, no arrow running through a box, and every row
+    /// centered in the picture. A test reads this instead of looking at the screen. "ok" means none of it was
+    /// wrong.</summary>
+    public string TestGeometry()
+    {
+        var faults = new List<string>();
+        var placed = Boxes.Values.ToList();
+        for (int i = 0; i < placed.Count; i++)
+            for (int k = i + 1; k < placed.Count; k++)
+                if (placed[i].IntersectsWith(placed[k])) faults.Add("boxes_overlap");
+
+        var used = new Dictionary<int, int>();
+        foreach (var path in ArrowPaths)
+            for (int i = 0; i + 1 < path.Count; i++)
+            {
+                var a = path[i];
+                var b = path[i + 1];
+                if (a.Y == b.Y && a.X != b.X && !used.TryAdd(a.Y, 1)) faults.Add("arrows_share_a_line");
+                foreach (var r in placed)
+                    if (ThroughBox(a, b, r)) { faults.Add("arrow_through_a_box"); break; }
+            }
+
+        foreach (var row in placed.GroupBy(r => r.Y))
+            if (Math.Abs(row.Min(r => r.X) - (CanvasWidth - row.Max(r => r.Right))) > 1) faults.Add("row_not_centred");
+
+        return faults.Count == 0
+            ? "ok boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " width=" + CanvasWidth
+            : string.Join(" ", faults.Distinct()) + " boxes=" + placed.Count;
+    }
+
+    /// <summary>Whether a straight line between two points runs through the inside of a box. Touching an edge
+    /// does not count: an arrow starts at the bottom of one box and ends at the top of the next.</summary>
+    private static bool ThroughBox(Point a, Point b, Rectangle r)
+    {
+        int left = r.X, right = r.Right - 1, top = r.Y, bottom = r.Bottom - 1;
+        if (a.X == b.X)
+        {
+            int y1 = Math.Min(a.Y, b.Y), y2 = Math.Max(a.Y, b.Y);
+            return left < a.X && a.X < right && Math.Max(y1, top) < Math.Min(y2, bottom);
+        }
+        if (a.Y == b.Y)
+        {
+            int x1 = Math.Min(a.X, b.X), x2 = Math.Max(a.X, b.X);
+            return top < a.Y && a.Y < bottom && Math.Max(x1, left) < Math.Min(x2, right);
+        }
+        return true;
     }
 }
