@@ -26,10 +26,6 @@ msgstr "（空）"
 msgid "<taken by {0}>"
 msgstr "（已被 {0} 占用）"
 
-msgid "A grey row without a box is a building this map has no condition for"
-" - the town screen in the game greys out the same one."
-msgstr "没有复选框的灰色行表示这张地图不具备建造它的条件，游戏里的城镇界面同样会把这一座弄灰。"
-
 msgid "Add"
 msgstr "添加"
 
@@ -77,9 +73,6 @@ msgstr "初级"
 
 msgid "Biography"
 msgstr "传记"
-
-msgid "Build order up to this building"
-msgstr "建到这一座所需的顺序"
 
 msgid "Building {0}"
 msgstr "建筑 {0}"
@@ -243,9 +236,6 @@ msgstr "总移动力"
 msgid "Neck"
 msgstr "项链"
 
-msgid "Needed by"
-msgstr "依赖它的建筑"
-
 msgid "No language information in file"
 msgstr "文件中没有语言信息"
 
@@ -273,9 +263,6 @@ msgstr "无法识别为任何受支持游戏版本的《英雄无敌3》存档�
 msgid "Not recognized as Heroes3 savefile."
 msgstr "无法识别为《英雄无敌3》存档。"
 
-msgid "Nothing"
-msgstr "没有"
-
 msgid "OK"
 msgstr "确定"
 
@@ -288,8 +275,8 @@ msgstr "打开..."
 msgid "Options"
 msgstr "选项"
 
-msgid "Pick a building on the left to see what it needs and what needs it."
-msgstr "在左侧选中一座建筑，这里会显示它需要哪些建筑，以及有哪些建筑依赖它。"
+msgid "Pick a building on the left to see what has to be built before it."
+msgstr "在左边选中一座建筑，这里会画出在建它之前必须先建哪些。"
 
 msgid "Power"
 msgstr "力量"
@@ -311,9 +298,6 @@ msgstr "右手"
 
 msgid "Round army count to"
 msgstr "军队数量取整到"
-
-msgid "Rule book style"
-msgstr "规则书样式"
 
 msgid "Save"
 msgstr "保存"

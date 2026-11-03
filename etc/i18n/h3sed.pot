@@ -29,10 +29,6 @@ msgstr ""
 msgid "<taken by {0}>"
 msgstr ""
 
-msgid "A grey row without a box is a building this map has no condition for"
-" - the town screen in the game greys out the same one."
-msgstr ""
-
 msgid "Add"
 msgstr ""
 
@@ -79,9 +75,6 @@ msgid "Basic"
 msgstr ""
 
 msgid "Biography"
-msgstr ""
-
-msgid "Build order up to this building"
 msgstr ""
 
 msgid "Building {0}"
@@ -246,9 +239,6 @@ msgstr ""
 msgid "Neck"
 msgstr ""
 
-msgid "Needed by"
-msgstr ""
-
 msgid "No language information in file"
 msgstr ""
 
@@ -276,9 +266,6 @@ msgstr ""
 msgid "Not recognized as Heroes3 savefile."
 msgstr ""
 
-msgid "Nothing"
-msgstr ""
-
 msgid "OK"
 msgstr ""
 
@@ -291,7 +278,7 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
-msgid "Pick a building on the left to see what it needs and what needs it."
+msgid "Pick a building on the left to see what has to be built before it."
 msgstr ""
 
 msgid "Power"
@@ -313,9 +300,6 @@ msgid "Right hand"
 msgstr ""
 
 msgid "Round army count to"
-msgstr ""
-
-msgid "Rule book style"
 msgstr ""
 
 msgid "Save"
