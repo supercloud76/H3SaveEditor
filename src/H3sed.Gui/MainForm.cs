@@ -771,10 +771,11 @@ public class MainForm : Form
     {
         BuildingTreeClassic.Visible = BuildingStyleClassic.Checked;
         BuildingTree.Visible = !BuildingStyleClassic.Checked;
-        // The tree that was hidden has no window yet, and building it is exactly where a bad setup of
-        // the row height or the image list shows up. Creating it here, rather than on the next paint,
-        // turns that into a failing test hook instead of an error dialog the user has to click away.
-        ActiveBuildingTree().CreateControl();
+        // The tree that was hidden has no window yet, and building it is exactly where a bad setup of the
+        // row height or the image list shows up. Reading Handle forces that window now, in this call,
+        // rather than on the next paint - so a test hook sees the failure instead of the user sitting
+        // through an error dialog.
+        _ = ActiveBuildingTree().Handle;
         if (BuildingGraphBit >= 0 && ActiveBuildingNodes().TryGetValue(BuildingGraphBit, out var keep))
             ActiveBuildingTree().SelectedNode = keep;
         ShowBuildingGraph();
@@ -2839,7 +2840,10 @@ public class MainForm : Form
             foreach (TreeNode child in n.Nodes) Flat(child, depth + 1);
         }
         foreach (TreeNode n in tree.Nodes) Flat(n, 0);
+        // Whether the tree really has a window is reported here: the image list is only pushed into the
+        // native control when that window is built, so a row drawn correctly without one proves less.
         return CurrentTown?.Name + (classic ? " style=classic" : "") + " nodes=" + nodes.Count + " roots=" + tree.Nodes.Count +
+               " hwnd=" + tree.IsHandleCreated +
                " expanded=" + (tree.Nodes.Count > 0 && tree.Nodes[0].IsExpanded) + "\n" +
                string.Join("\n", lines);
     }

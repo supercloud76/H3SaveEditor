@@ -67,7 +67,11 @@ public sealed class BuildingClassicView : TreeView
         var strip = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(side, side) };
         for (int on = 0; on <= 1; on++)
         {
-            using var bmp = new Bitmap(side, side);
+            // The list keeps this image and only draws it into the native list when the tree is built, so
+            // the bitmap has to stay alive until then: releasing it here makes that later read fail with
+            // "Parameter is not valid" from ImageList.CreateHandle. The list owns it now and releases it
+            // when the tree goes away.
+            var bmp = new Bitmap(side, side);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.Transparent);
