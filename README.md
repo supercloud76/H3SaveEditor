@@ -12,7 +12,7 @@
     src/H3SaveEditor.Gui         图形界面（WinForms），含 BuildingGraphView 自绘控件
     src/H3SaveEditor.Cli         命令行程序 H3SaveEditor.cli
     src/H3SaveEditor.Core/Data   H3SaveEditor.json（游戏数据）、H3SaveEditor_zh.names（数据名中文对照）
-    etc/i18n              翻译模板 h3sed.pot 与各语言 .po
+    etc/i18n              翻译模板 H3SaveEditor.pot 与各语言 .po
     docs                  需求对照文档、界面效果图
 
 ## 构建
@@ -116,12 +116,12 @@ src/H3SaveEditor.Core/Data/H3SaveEditor_zh.names 里，两边都不重复收录�
     3. 程序目录下的 etc\i18n\
     4. 程序上一级目录的 i18n\
 
-语言代码取自文件名，形如 h3sed.zh-cn.po（文件头写 Language: zh-cn），支持 .po 和 .mo。
+语言代码取自文件名，形如 H3SaveEditor.zh-cn.po（文件头写 Language: zh-cn），支持 .po 和 .mo；旧名 h3sed.<lang>.po 仍能识别，同一语言两个都在时新名优先。
 新增一门语言：
 
     H3SaveEditor.cli i18n extract
-    copy etc\i18n\h3sed.pot etc\i18n\h3sed.de.po
-    H3SaveEditor.cli i18n update etc\i18n\h3sed.de.po
+    copy etc\i18n\H3SaveEditor.pot etc\i18n\H3SaveEditor.de.po
+    H3SaveEditor.cli i18n update etc\i18n\H3SaveEditor.de.po
 
 然后编辑那个 .po 逐条填 msgstr，留空的条目自动显示英文。改 .po 之后要重新构建才生效；
 只想临时改词，可以直接改输出目录 i18n\ 里的副本，或者用 --po 挂载一个自己的文件。

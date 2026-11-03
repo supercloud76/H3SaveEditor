@@ -94,7 +94,7 @@ static void RunI18n(string[] tail)
         case "extract":
         {
             string? output = OptionValue(options, "-o", "--output");
-            output ??= Path.Combine(i18nDir, "h3sed.pot");
+            output ??= Path.Combine(i18nDir, "H3SaveEditor.pot");
             var entries = Catalog.Scan(Path.Combine(root, "src"));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
             File.WriteAllText(output, Catalog.MakePot(entries), new UTF8Encoding(false));
@@ -105,7 +105,8 @@ static void RunI18n(string[] tail)
         {
             var targets = options.Where(a => !a.StartsWith('-')).ToList();
             if (targets.Count == 0 && Directory.Exists(i18nDir))
-                targets.AddRange(Directory.GetFiles(i18nDir, "h3sed.*.po"));
+                foreach (var pattern in new[] { "H3SaveEditor.*.po", "h3sed.*.po" })
+                targets.AddRange(Directory.GetFiles(i18nDir, pattern));
             if (targets.Count == 0)
             {
                 Console.Error.WriteLine(I18n.TF("No translation files to update in {0}", i18nDir));

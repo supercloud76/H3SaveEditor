@@ -5,7 +5,7 @@ namespace H3SaveEditor.Core;
 /// <summary>
 /// Translation layer: every user-visible text goes through T()/TF() with the English source
 /// text as message id, so translation files can be mounted at runtime without recompiling.
-/// Files use gettext format (.po/.mo), like h3sed's own etc/i18n/h3sed.<lang>.po.
+/// Files use gettext format (.po/.mo): etc/i18n/H3SaveEditor.<lang>.po; the old h3sed.<lang>.po name still loads.
 /// </summary>
 public static class I18n
 {
@@ -77,7 +77,7 @@ public static class I18n
         foreach (var dir in SearchDirs())
         {
             if (!Directory.Exists(dir)) continue;
-            foreach (var pattern in new[] { "h3sed.*.po", "h3sed.*.mo" })
+            foreach (var pattern in new[] { "H3SaveEditor.*.po", "H3SaveEditor.*.mo", "h3sed.*.po", "h3sed.*.mo" })
                 foreach (var file in Directory.GetFiles(dir, pattern))
                 {
                     var lang = LanguageFromName(file);
@@ -87,10 +87,10 @@ public static class I18n
         return Found;
     }
 
-    /// <summary>Reads the language code from a file name like h3sed.zh.po, or "" if unnamed.</summary>
+    /// <summary>Reads the language code from a file name like H3SaveEditor.zh-cn.po, or "" if unnamed.</summary>
     public static string LanguageFromName(string path)
     {
-        var name = Path.GetFileNameWithoutExtension(path);          // h3sed.zh
+        var name = Path.GetFileNameWithoutExtension(path);          // H3SaveEditor.zh-cn
         var dot = name.LastIndexOf('.');
         return dot < 0 ? "" : name.Substring(dot + 1);
     }
@@ -116,7 +116,7 @@ public static class I18n
             var files = DiscoverTranslations();
             if (!files.TryGetValue(lang, out var path))
             {
-                // "zh" also accepts region-tagged files like h3sed.zh-cn.po.
+                // "zh" also accepts region-tagged files like H3SaveEditor.zh-cn.po.
                 foreach (var kv in files)
                     if (kv.Key.StartsWith(lang + "-", StringComparison.OrdinalIgnoreCase)) { path = kv.Value; break; }
                 if (path == null) return false;

@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <!-- Translation files are mounted at run time, so they ship beside the program. -->
-    <Content Include="..\..\etc\i18n\h3sed.*.po;..\..\etc\i18n\h3sed.*.mo"
+    <Content Include="..\..\etc\i18n\H3SaveEditor.*.po;..\..\etc\i18n\H3SaveEditor.*.mo;..\..\etc\i18n\h3sed.*.po;..\..\etc\i18n\h3sed.*.mo"
              Link="i18n\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\H3SaveEditor.Core\Data\H3SaveEditor_zh.names"
              Link="i18n\H3SaveEditor_zh.names" CopyToOutputDirectory="PreserveNewest" />
