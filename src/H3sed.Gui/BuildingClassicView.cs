@@ -17,6 +17,17 @@ public sealed class BuildingClassicView : TreeView
 
     private static readonly Color OffColour = Color.FromArgb(130, 130, 130);
     private static readonly Color AvailColour = Color.FromArgb(140, 0, 0);
+
+    // The process is DPI-aware, so this reads the real screen DPI; the rest of the form scales the same
+    // way (MainForm.DpiScale), and a value computed here is valid before the first handle exists.
+    private static readonly float Scale = InitScale();
+
+    private static float InitScale()
+    {
+        try { using var g = Graphics.FromHwnd(IntPtr.Zero); return Math.Max(1f, g.DpiY / 96f); }
+        catch { return 1f; }
+    }
+
     private Font? BoldFace;
 
     /// <summary>A row that owns a box was clicked: the building bit and the state the box should move to.
@@ -27,31 +38,32 @@ public sealed class BuildingClassicView : TreeView
     {
         DrawMode = TreeViewDrawMode.OwnerDrawText;
         HideSelection = false;
-    }
-
-    public static bool HasBox(TreeNode node) => node.StateImageIndex != NoBox;
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        ItemHeight = Math.Max(16, (int)Math.Round(22f * DeviceDpi / 96f));
-        BoldFace ??= new Font(Font, FontStyle.Bold);
+        // Row height, the bold face and the boxes are set here rather than in OnHandleCreated: changing
+        // ItemHeight or the image list while the handle is being built makes the tree recreate its handle,
+        // and the window creation that is still running then fails with an invalid handle.
+        BoldFace = new Font(Font, FontStyle.Bold);
+        ItemHeight = Math.Max(16, S(22));
         StateImageList = BoxStrip();
     }
+
+    private static int S(int designPx) => (int)Math.Round(designPx * Scale);
+
+    public static bool HasBox(TreeNode node) => node.StateImageIndex != NoBox;
 
     protected override void OnFontChanged(EventArgs e)
     {
         base.OnFontChanged(e);
-        BoldFace?.Dispose();
+        // The inherited font is only known once the control sits on its parent; the bold face has to
+        // follow it. The boxes keep their size, which is already the one this screen asked for.
+        var old = BoldFace;
         BoldFace = new Font(Font, FontStyle.Bold);
-        // A DPI change arrives as a font change, and the boxes have to be redrawn at the new size.
-        if (IsHandleCreated) StateImageList = BoxStrip();
+        old?.Dispose();
     }
 
     /// <summary>An empty box and a ticked one, both at the size this screen asks for.</summary>
-    private ImageList BoxStrip()
+    private static ImageList BoxStrip()
     {
-        int side = Math.Max(12, (int)Math.Round(15f * DeviceDpi / 96f));
+        int side = Math.Max(12, S(15));
         var strip = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(side, side) };
         for (int on = 0; on <= 1; on++)
         {

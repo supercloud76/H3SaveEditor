@@ -771,6 +771,10 @@ public class MainForm : Form
     {
         BuildingTreeClassic.Visible = BuildingStyleClassic.Checked;
         BuildingTree.Visible = !BuildingStyleClassic.Checked;
+        // The tree that was hidden has no window yet, and building it is exactly where a bad setup of
+        // the row height or the image list shows up. Creating it here, rather than on the next paint,
+        // turns that into a failing test hook instead of an error dialog the user has to click away.
+        ActiveBuildingTree().CreateControl();
         if (BuildingGraphBit >= 0 && ActiveBuildingNodes().TryGetValue(BuildingGraphBit, out var keep))
             ActiveBuildingTree().SelectedNode = keep;
         ShowBuildingGraph();
