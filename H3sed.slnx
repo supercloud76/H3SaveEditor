@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/H3sed.Cli/H3sed.Cli.csproj" />
+  <Project Path="src/H3sed.Core/H3sed.Core.csproj" />
+  <Project Path="src/H3sed.Gui/H3sed.Gui.csproj" />
+</Solution>

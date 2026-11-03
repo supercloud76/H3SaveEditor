@@ -1,0 +1,561 @@
+# Translation file for h3sed-cs. Empty or missing msgstr falls back to English.
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh-cn\n"
+"Language-Name: Chinese (Simplified)\n"
+"Project-Id-Version: h3sed-cs 1.0\n"
+
+msgid "  heroes: {0}, towns: {1}"
+msgstr "  英雄：{0}，城镇：{1}"
+
+msgid "(cannot build here)"
+msgstr "（不可建）"
+
+msgid "(needs: {0})"
+msgstr "（需要：{0}）"
+
+msgid "(none)"
+msgstr "（无）"
+
+msgid "(not built)"
+msgstr "（未建）"
+
+msgid "(see above)"
+msgstr "（上面已列出）"
+
+msgid "<blank>"
+msgstr "（空）"
+
+msgid "<taken by {0}>"
+msgstr "（已被 {0} 占用）"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Advanced"
+msgstr "中级"
+
+msgid "All files"
+msgstr "所有文件"
+
+msgid "Also built: {0}"
+msgstr "同时已建造：{0}"
+
+msgid "Also removed: {0}"
+msgstr "同时已拆除：{0}"
+
+msgid "Ammo Cart"
+msgstr "弹药车"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Armor"
+msgstr "铠甲"
+
+msgid "Army"
+msgstr "军队"
+
+msgid "Assemble {0}"
+msgstr "组装 {0}"
+
+msgid "Attack"
+msgstr "攻击力"
+
+msgid "Available languages:"
+msgstr "可用语言："
+
+msgid "Ballista"
+msgstr "弩车"
+
+msgid "Ballista or Cannon"
+msgstr "弩车或大炮"
+
+msgid "Basic"
+msgstr "初级"
+
+msgid "Biography"
+msgstr "传记"
+
+msgid "Building {0}"
+msgstr "建筑 {0}"
+
+msgid "Buildings"
+msgstr "建筑"
+
+msgid "Buildings of this town"
+msgstr "本城镇的建筑"
+
+msgid "Cannot equip {0}"
+msgstr "无法装备 {0}"
+
+msgid "Cannot equip {0} at {1} slot"
+msgstr "无法在 {1} 槽装备 {0}"
+
+msgid "Cannot equip {0} on {1}, required slot taken"
+msgstr "无法将 {0} 装备到 {1}，需要的槽位已被占用"
+
+msgid "Cannot read translation file {0}: {1}"
+msgstr "无法读取翻译文件 {0}：{1}"
+
+msgid "Catapult"
+msgstr "投石车"
+
+msgid "Cause chain of the selected building"
+msgstr "选中建筑的因果图"
+
+msgid "Change skill to"
+msgstr "更改技能为"
+
+msgid "Changed {0} hero(es) in {1}"
+msgstr "已修改 {1} 中的 {0} 名英雄"
+
+msgid "Changes pending for {0}"
+msgstr "{0} 有未保存的修改"
+
+msgid "Clear"
+msgstr "清空"
+
+msgid "Cloak"
+msgstr "披风"
+
+msgid "Compressed file ended before the end-of-stream marker was reached"
+msgstr "压缩文件在流结束标记之前就已结束"
+
+msgid "Defense"
+msgstr "防御力"
+
+msgid "Description"
+msgstr "描述"
+
+msgid "Disassemble {0}"
+msgstr "拆解 {0}"
+
+msgid "Embedded h3data.json not found"
+msgstr "未找到内嵌的 h3data.json"
+
+msgid "Equip from inventory"
+msgstr "从背包装备"
+
+msgid "Equipment"
+msgstr "装备"
+
+msgid "Experience"
+msgstr "经验值"
+
+msgid "Expert"
+msgstr "专家级"
+
+msgid "Faction"
+msgstr "阵营"
+
+msgid "Failed to open savegame"
+msgstr "打开存档失败"
+
+msgid "Failed to save"
+msgstr "保存失败"
+
+msgid "Feet"
+msgstr "靴子"
+
+msgid "File not found: {0}"
+msgstr "找不到文件：{0}"
+
+msgid "First Aid Tent"
+msgstr "急救帐篷"
+
+msgid "Game version"
+msgstr "游戏版本"
+
+msgid "Garrison"
+msgstr "驻军"
+
+msgid "Hand"
+msgstr "手部"
+
+msgid "Helm"
+msgstr "头盔"
+
+msgid "Hero"
+msgstr "英雄"
+
+msgid "Heroes"
+msgstr "英雄"
+
+msgid "Heroes 3 savegames"
+msgstr "英雄无敌3存档"
+
+msgid "Insert blank"
+msgstr "插入空行"
+
+msgid "Invalid value"
+msgstr "数值无效"
+
+msgid "Inventory"
+msgstr "背包"
+
+msgid "Inventory too full"
+msgstr "背包空间不足"
+
+msgid "Knowledge"
+msgstr "知识力"
+
+msgid "Left hand"
+msgstr "左手"
+
+msgid "Level"
+msgstr "等级"
+
+msgid "Location"
+msgstr "位置"
+
+msgid "Mana"
+msgstr "魔力"
+
+msgid "Map"
+msgstr "地图"
+
+msgid "Mounted files:"
+msgstr "已挂载的文件："
+
+msgid "Move down"
+msgstr "下移"
+
+msgid "Move up"
+msgstr "上移"
+
+msgid "Move {0}"
+msgstr "移动 {0}"
+
+msgid "Movement"
+msgstr "移动力"
+
+msgid "Movement left"
+msgstr "剩余移动力"
+
+msgid "Movement total"
+msgstr "总移动力"
+
+msgid "Neck"
+msgstr "项链"
+
+msgid "Needed by"
+msgstr "依赖它的建筑"
+
+msgid "No language information in file"
+msgstr "文件中没有语言信息"
+
+msgid "No matching hero in savegame"
+msgstr "存档中没有匹配的英雄"
+
+msgid "No translation files to update in {0}"
+msgstr "{0} 中没有可更新的翻译文件"
+
+msgid "Not a gzip file"
+msgstr "不是 gzip 文件"
+
+msgid "Not a number: {0}"
+msgstr "不是数字：{0}"
+
+msgid "Not a valid translation file"
+msgstr "不是有效的翻译文件"
+
+msgid "Not a yes/no value: {0}"
+msgstr "不是是/否值：{0}"
+
+msgid "Not recognized as Heroes3 savefile of any supported game version."
+msgstr "无法识别为任何受支持游戏版本的《英雄无敌3》存档。"
+
+msgid "Not recognized as Heroes3 savefile."
+msgstr "无法识别为《英雄无敌3》存档。"
+
+msgid "Nothing"
+msgstr "没有"
+
+msgid "OK"
+msgstr "确定"
+
+msgid "Open savegame"
+msgstr "打开存档"
+
+msgid "Open..."
+msgstr "打开..."
+
+msgid "Options"
+msgstr "选项"
+
+msgid "Pick a building on the left to see what it needs and what needs it."
+msgstr "在左侧选中一座建筑，这里会显示它需要哪些建筑，以及有哪些建筑依赖它。"
+
+msgid "Power"
+msgstr "力量"
+
+msgid "Profile"
+msgstr "概况"
+
+msgid "Refill to total"
+msgstr "恢复满"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove row"
+msgstr "删除该行"
+
+msgid "Right hand"
+msgstr "右手"
+
+msgid "Round army count to"
+msgstr "军队数量取整到"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save as..."
+msgstr "另存为..."
+
+msgid "Save savegame as"
+msgstr "存档另存为"
+
+msgid "Scrolls"
+msgstr "卷轴"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "Select all"
+msgstr "全选"
+
+msgid "Send {0}"
+msgstr "送出 {0}"
+
+msgid "Set artifact by category"
+msgstr "按类别设置宝物"
+
+msgid "Set by town"
+msgstr "按城镇设置"
+
+msgid "Set from experience"
+msgstr "按经验值计算"
+
+msgid "Set from level"
+msgstr "按等级计算"
+
+msgid "Shield"
+msgstr "盾牌"
+
+msgid "Side slot 1"
+msgstr "侧槽1"
+
+msgid "Side slot 2"
+msgstr "侧槽2"
+
+msgid "Side slot 3"
+msgstr "侧槽3"
+
+msgid "Side slot 4"
+msgstr "侧槽4"
+
+msgid "Side slot 5"
+msgstr "侧槽5"
+
+msgid "Side slots"
+msgstr "侧槽"
+
+msgid "Skills"
+msgstr "技能"
+
+msgid "Spell Power"
+msgstr "法术力量"
+
+msgid "Spell points"
+msgstr "魔力值"
+
+msgid "Spellbook"
+msgstr "魔法书"
+
+msgid "Spells"
+msgstr "法术"
+
+msgid "Stats"
+msgstr "属性"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Swap inventory"
+msgstr "交换背包"
+
+msgid "Swap with equipment slot"
+msgstr "与装备栏交换"
+
+msgid "Swap {0}"
+msgstr "交换 {0}"
+
+msgid "Swap {0} with"
+msgstr "交换 {0} 与"
+
+msgid "This game version does not store town buildings in a readable form."
+msgstr "这个游戏版本没有把城镇建筑保存成可读取的形式。"
+
+msgid "Tick a building to construct it, clear it to demolish. An upgrade"
+" replaces the stage below it. Missing prerequisites are built"
+" automatically; demolishing a building removes what needs it. Each"
+" building is indented under the one that has to be built first."
+msgstr "勾选一座建筑即建造，取消勾选即拆除。升级会顶掉它下面那一级。缺少的前置会自动补建；拆除一座建筑时，依赖它的建筑会一并拆除。树里每座建筑列在必"
+"须先建的那座下面一级。"
+
+msgid "Town"
+msgstr "城镇"
+
+msgid "Towns"
+msgstr "城镇"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Unknown field: {0}"
+msgstr "未知字段：{0}"
+
+msgid "Unknown language: {0}"
+msgstr "未知语言：{0}"
+
+msgid "Updated {0}: {1} kept, {2} added, {3} dropped"
+msgstr "已更新 {0}：保留 {1} 条，新增 {2} 条，移除 {3} 条"
+
+msgid "Upgrade/downgrade to"
+msgstr "升级/降级为"
+
+msgid "Use H3sed.Gui.exe for the graphical editor."
+msgstr "图形界面编辑器请使用 H3sed.Gui.exe。"
+
+msgid "Visiting hero"
+msgstr "访问英雄"
+
+msgid "War machines"
+msgstr "战争机器"
+
+msgid "Weapon"
+msgstr "武器"
+
+msgid "Wrote {0} ({1} texts)"
+msgstr "已写入 {0}（{1} 条文本）"
+
+msgid "Wrote {0} of {1} bytes"
+msgstr "已写入 {0}，共 {1} 字节"
+
+msgid "add new texts to translation files, keeping translations"
+msgstr "向翻译文件添加新文本，并保留已有翻译"
+
+msgid "adventuring"
+msgstr "探险中"
+
+msgid "army slot"
+msgstr "军队槽"
+
+msgid "backup: {0}"
+msgstr "备份：{0}"
+
+msgid "by {0}"
+msgstr "被 {0} 占用"
+
+msgid "change hero values, e.g. attack=25 (addition to h3sed)"
+msgstr "修改英雄数值，例如 attack=25（h3sed 之外的新增命令）"
+
+msgid "combination artifact"
+msgstr "组合宝物"
+
+msgid "combined artifact"
+msgstr "组合宝物"
+
+msgid "dump full savegame data as deterministic JSON (testing)"
+msgstr "将完整存档数据导出为确定性 JSON（测试用）"
+
+msgid "export heroes as csv, html, json or yaml (default yaml)"
+msgstr "将英雄导出为 csv、html、json 或 yaml（默认 yaml）"
+
+msgid "fields: {0}"
+msgstr "可用字段：{0}"
+
+msgid "filter heroes ('skill=Luck' style), optional output file"
+msgstr "按条件筛选英雄（形如 'skill=Luck'），可指定输出文件"
+
+msgid "garrisoned"
+msgstr "驻守"
+
+msgid "h3sed-cs - Heroes3 Savegame Editor (.NET port)."
+msgstr "h3sed-cs - 《英雄无敌3》存档编辑器（.NET 移植版）。"
+
+msgid "h3sed-cs 1.0 (.NET port of h3sed 4.0)"
+msgstr "h3sed-cs 1.0（h3sed 4.0 的 .NET 移植版）"
+
+msgid "hero name or text"
+msgstr "英雄名或文本"
+
+msgid "inactive"
+msgstr "未激活"
+
+msgid "interface language, e.g. en, zh"
+msgstr "界面语言，例如 en、zh"
+
+msgid "list available interface languages"
+msgstr "列出可用的界面语言"
+
+msgid "lvl {0}"
+msgstr "等级 {0}"
+
+msgid "mount one translation file (.po or .mo)"
+msgstr "挂载一个翻译文件（.po 或 .mo）"
+
+msgid "need {0} free"
+msgstr "需要 {0} 个空槽"
+
+msgid "neutral"
+msgstr "中立"
+
+msgid "print information on savegame(s)"
+msgstr "显示存档信息"
+
+msgid "skill slot"
+msgstr "技能槽"
+
+msgid "to inventory"
+msgstr "到背包"
+
+msgid "unknown"
+msgstr "未知"
+
+msgid "usage: h3sed-cs [--lang CODE] [--po FILE]"
+" {info,export,dump,langs,i18n} ..."
+msgstr "用法：h3sed-cs [--lang 语言] [--po 文件] {info,export,dump,langs,i18n} ..."
+
+msgid "usage: h3sed-cs i18n {extract,update}"
+msgstr "用法：h3sed-cs i18n {extract,update}"
+
+msgid "usage: h3sed-cs set SAVEGAME -h HERO -f FIELD=VALUE [-o FILE]"
+msgstr "用法：h3sed-cs set 存档 -h 英雄 -f 字段=值 [-o 文件]"
+
+msgid "visiting"
+msgstr "访问中"
+
+msgid "with inventory slot"
+msgstr "与背包槽"
+
+msgid "with location"
+msgstr "与栏位"
+
+msgid "write the translation template from the sources"
+msgstr "根据源代码生成翻译模板"
+
+msgid "{0} (combination artifact)"
+msgstr "{0}（组合宝物）"
+
+msgid "{0} Player"
+msgstr "{0} 玩家"
+
+msgid "{0} was replaced by {1}. Clear that one first."
+msgstr "{0} 已被 {1} 替代，请先取消 {1}。"
+
+msgid "{0} | version {1} | {2} heroes, {3} towns | saved {4}, {5}"
+msgstr "{0} | 版本 {1} | 英雄 {2} 名，城镇 {3} 个 | 保存于 {4}，{5}"
+

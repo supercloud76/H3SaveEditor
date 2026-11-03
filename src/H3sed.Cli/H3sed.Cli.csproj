@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\H3sed.Core\H3sed.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Translation files are mounted at run time, so they ship beside the program. -->
+    <Content Include="..\..\etc\i18n\h3sed.*.po;..\..\etc\i18n\h3sed.*.mo"
+             Link="i18n\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\H3sed.Core\Data\h3data_zh.names"
+             Link="i18n\h3data_zh.names" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

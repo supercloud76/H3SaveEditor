@@ -1,0 +1,783 @@
+# h3sed data display names: category<TAB>english key<TAB>chinese display
+# keys are stable model names; unknown keys fall back to English.
+artifact	Horn of the Abyss	深渊号角
+artifact	Spell Scroll: Air Shield	魔法卷轴：大气神盾
+artifact	Spell Scroll: Animate Dead	魔法卷轴：聚灵奇术
+artifact	Spell Scroll: Anti-Magic	魔法卷轴：抗魔大法
+artifact	Spell Scroll: Armageddon	魔法卷轴：末日审判
+artifact	Spell Scroll: Berserk	魔法卷轴：丧心病狂
+artifact	Spell Scroll: Bless	魔法卷轴：祝福
+artifact	Spell Scroll: Blind	魔法卷轴：双目失明
+artifact	Spell Scroll: Bloodlust	魔法卷轴：嗜血奇术
+artifact	Spell Scroll: Chain Lightning	魔法卷轴：连锁闪电
+artifact	Spell Scroll: Clone	魔法卷轴：镜像大法
+artifact	Spell Scroll: Counterstrike	魔法卷轴：反击
+artifact	Spell Scroll: Cure	魔法卷轴：疗伤
+artifact	Spell Scroll: Curse	魔法卷轴：诅咒
+artifact	Spell Scroll: Death Ripple	魔法卷轴：死亡波纹
+artifact	Spell Scroll: Destroy Undead	魔法卷轴：超度亡灵
+artifact	Spell Scroll: Dimension Door	魔法卷轴：异次元之门
+artifact	Spell Scroll: Disguise	魔法卷轴：伪装术
+artifact	Spell Scroll: Dispel	魔法卷轴：驱散大法
+artifact	Spell Scroll: Disrupting Ray	魔法卷轴：瓦解射线
+artifact	Spell Scroll: Earthquake	魔法卷轴：地动山摇
+artifact	Spell Scroll: Fire Shield	魔法卷轴：烈火神盾
+artifact	Spell Scroll: Fire Wall	魔法卷轴：烈火魔墙
+artifact	Spell Scroll: Fireball	魔法卷轴：火球术
+artifact	Spell Scroll: Fly	魔法卷轴：飞行奇术
+artifact	Spell Scroll: Force Field	魔法卷轴：力场护盾
+artifact	Spell Scroll: Forgetfulness	魔法卷轴：遗忘大法
+artifact	Spell Scroll: Fortune	魔法卷轴：幸运术
+artifact	Spell Scroll: Frenzy	魔法卷轴：孤注一掷
+artifact	Spell Scroll: Frost Ring	魔法卷轴：寒冰魔环
+artifact	Spell Scroll: Haste	魔法卷轴：加速术
+artifact	Spell Scroll: Hypnotize	魔法卷轴：催眠术
+artifact	Spell Scroll: Ice Bolt	魔法卷轴：寒冰魔箭
+artifact	Spell Scroll: Implosion	魔法卷轴：雷鸣爆弹
+artifact	Spell Scroll: Inferno	魔法卷轴：地狱烈火
+artifact	Spell Scroll: Land Mine	魔法卷轴：地雷
+artifact	Spell Scroll: Lightning Bolt	魔法卷轴：霹雳闪电
+artifact	Spell Scroll: Magic Arrow	魔法卷轴：魔法神箭
+artifact	Spell Scroll: Magic Mirror	魔法卷轴：魔法反射
+artifact	Spell Scroll: Meteor Shower	魔法卷轴：流星火雨
+artifact	Spell Scroll: Mirth	魔法卷轴：欢欣鼓舞
+artifact	Spell Scroll: Misfortune	魔法卷轴：厄运临头
+artifact	Spell Scroll: Prayer	魔法卷轴：圣者祈祷
+artifact	Spell Scroll: Precision	魔法卷轴：精确瞄准
+artifact	Spell Scroll: Protection from Air	魔法卷轴：御气奇术
+artifact	Spell Scroll: Protection from Earth	魔法卷轴：御土奇术
+artifact	Spell Scroll: Protection from Fire	魔法卷轴：御火奇术
+artifact	Spell Scroll: Protection from Water	魔法卷轴：御水奇术
+artifact	Spell Scroll: Quicksand	魔法卷轴：流沙陷阱
+artifact	Spell Scroll: Remove Obstacle	魔法卷轴：清除障碍
+artifact	Spell Scroll: Resurrection	魔法卷轴：复活
+artifact	Spell Scroll: Sacrifice	魔法卷轴：牺牲术
+artifact	Spell Scroll: Scuttle Boat	魔法卷轴：毁船
+artifact	Spell Scroll: Shield	魔法卷轴：护盾术
+artifact	Spell Scroll: Slayer	魔法卷轴：屠龙术
+artifact	Spell Scroll: Slow	魔法卷轴：迟缓大法
+artifact	Spell Scroll: Sorrow	魔法卷轴：悲痛欲绝
+artifact	Spell Scroll: Stone Skin	魔法卷轴：石肤术
+artifact	Spell Scroll: Summon Air Elemental	魔法卷轴：召唤气元素
+artifact	Spell Scroll: Summon Boat	魔法卷轴：召唤船只
+artifact	Spell Scroll: Summon Earth Elemental	魔法卷轴：召唤土元素
+artifact	Spell Scroll: Summon Fire Elemental	魔法卷轴：召唤火元素
+artifact	Spell Scroll: Summon Water Elemental	魔法卷轴：召唤水元素
+artifact	Spell Scroll: Teleport	魔法卷轴：瞬间移动
+artifact	Spell Scroll: Town Portal	魔法卷轴：回城
+artifact	Spell Scroll: View Air	魔法卷轴：透视大气
+artifact	Spell Scroll: View Earth	魔法卷轴：透视大地
+artifact	Spell Scroll: Visions	魔法卷轴：预知术
+artifact	Spell Scroll: Water Walk	魔法卷轴：水上行走
+artifact	Spell Scroll: Weakness	魔法卷轴：虚弱无力
+artifact	Spellbook	魔法书
+artifact	The Grail	神器
+creature	Air Elemental	气元素
+creature	Ancient Behemoth	比蒙巨兽
+creature	Angel	天使
+creature	Arch Devil	大恶魔
+creature	Arch Mage	大法师
+creature	Archangel	大天使
+creature	Archer	弓箭手
+creature	Argali	盘羊
+creature	Armadillo	坚甲兽
+creature	Automaton	自行机器
+creature	Ayssid	暴风鸟
+creature	Azure Dragon	圣龙
+creature	Basilisk	蜥蜴
+creature	Battle Dwarf	战斗矮人
+creature	Behemoth	比蒙
+creature	Beholder	邪眼
+creature	Bellwether Armadillo	坚甲兽头领
+creature	Black Dragon	黑龙
+creature	Black Knight	暗黑骑士
+creature	Boar	野猪
+creature	Bone Dragon	骨龙
+creature	Bounty Hunter	赏金猎人
+creature	Cavalier	骑兵
+creature	Centaur	半人马
+creature	Centaur Captain	半人马首领
+creature	Cerberus	三首猎犬
+creature	Champion	骑士
+creature	Chaos Hydra	终极九头怪
+creature	Corsair	海盗
+creature	Couatl	羽蛇
+creature	Crew Mate	水手
+creature	Crimson Couatl	绯红羽蛇
+creature	Crusader	十字军
+creature	Crystal Dragon	水晶龙
+creature	Cyclops	独眼巨人
+creature	Cyclops King	独眼王
+creature	Demon	恶鬼
+creature	Dendroid Guard	枯木卫士
+creature	Dendroid Soldier	枯木战士
+creature	Devil	恶魔
+creature	Diamond Golem	钻石人
+creature	Dragon Fly	龙蝇
+creature	Dread Knight	恐怖骑士
+creature	Dreadnought	无畏机甲
+creature	Dwarf	矮人
+creature	Earth Elemental	土元素
+creature	Efreet Sultan	烈火精灵
+creature	Efreeti	火精灵
+creature	Enchanter	魔幻法师
+creature	Energy Elemental	烈火元素
+creature	Engineer	工程师
+creature	Evil Eye	毒眼
+creature	Faerie Dragon	紫龙
+creature	Familiar	大妖精
+creature	Fangarm	夺心魔
+creature	Fire Elemental	火元素
+creature	Firebird	火鸟
+creature	Genie	神怪
+creature	Ghost Dragon	鬼龙
+creature	Giant	巨人
+creature	Gnoll	狼人
+creature	Gnoll Marauder	大狼人
+creature	Goblin	大耳怪
+creature	Gog	歌革
+creature	Gold Dragon	金龙
+creature	Gold Golem	金人
+creature	Gorgon	野牛
+creature	Grand Elf	大精灵
+creature	Great Shaman	大萨满
+creature	Greater Basilisk	巨蜥
+creature	Green Dragon	绿龙
+creature	Gremlin	小妖精
+creature	Griffin	狮鹫
+creature	Gunslinger	雇佣杀手
+creature	Halberdier	戟兵
+creature	Halfling	半身人
+creature	Halfling Grenadier	掷弹半身人
+creature	Harpy	鹰身女妖
+creature	Harpy Hag	鹰身女巫
+creature	Haspid	深渊海蛇
+creature	Hell Hound	地狱猎犬
+creature	Hobgoblin	大耳怪王
+creature	Horned Demon	长角恶鬼
+creature	Hydra	九头怪
+creature	Ice Elemental	冰元素
+creature	Imp	小怪物
+creature	Infernal Troglodyte	地狱洞穴人
+creature	Iron Golem	铁人
+creature	Jotunn	冰霜巨人
+creature	Jotunn Warlord	冰霜战神
+creature	Juggernaut	主宰机甲
+creature	Kobold	狗头人
+creature	Kobold Foreman	狗头人监工
+creature	Leprechaun	丛林妖精
+creature	Lich	尸巫
+creature	Lizard Warrior	蜥蜴勇士
+creature	Lizardman	蜥蜴人
+creature	Mage	法师
+creature	Magic Elemental	魔法元素
+creature	Magma Elemental	石元素
+creature	Magog	玛各
+creature	Mammoth	猛犸
+creature	Manticore	蝎狮
+creature	Marksman	神射手
+creature	Master Genie	神怪主
+creature	Master Gremlin	大耳怪王
+creature	Mechanic	机械师
+creature	Medusa	美杜莎
+creature	Medusa Queen	美杜莎女王
+creature	Mighty Gorgon	蛮牛
+creature	Minotaur	牛头怪
+creature	Minotaur King	牛头王
+creature	Monk	僧侣
+creature	Mountain Ram	盘山羊
+creature	Mummy	木乃伊
+creature	Naga	蛇女
+creature	Naga Queen	蛇妖
+creature	Nix	鱼人
+creature	Nix Warrior	鱼人勇士
+creature	Nomad	游牧民
+creature	Nymph	泉水精灵
+creature	Obsidian Gargoyle	石像怪
+creature	Oceanid	海洋精灵
+creature	Ogre	食人魔
+creature	Ogre Mage	食人魔王
+creature	Olgoi-Khorkhoi	死亡沙虫
+creature	Orc	半兽人
+creature	Orc Chieftain	半兽人首领
+creature	Peasant	农民
+creature	Pegasus	飞马
+creature	Phoenix	凤凰
+creature	Pikeman	枪兵
+creature	Pirate	海贼
+creature	Pit Fiend	邪神
+creature	Pit Lord	邪神王
+creature	Pixie	小精灵
+creature	Power Lich	尸巫王
+creature	Psychic Elemental	精神元素
+creature	Red Dragon	红龙
+creature	Roc	大雕
+creature	Rogue	盗贼
+creature	Royal Griffin	皇家狮鹫
+creature	Rust Dragon	锈龙
+creature	Sandworm	沙虫
+creature	Satyr	半羊人
+creature	Scorpicore	毒蝎狮
+creature	Sea Dog	皇家海盗
+creature	Sea Serpent	海蛇
+creature	Sea Witch	海洋女巫
+creature	Seaman	海员
+creature	Sentinel Automaton	自行哨卫
+creature	Serpent Fly	毒蝇
+creature	Shaman	萨满
+creature	Sharpshooter	幻影射手
+creature	Silver Pegasus	银飞马
+creature	Skeleton	骷髅兵
+creature	Skeleton Warrior	骷髅勇士
+creature	Snow Elf	雪精灵
+creature	Sorceress	海洋术士
+creature	Sprite	精灵
+creature	Steel Elf	钢精灵
+creature	Steel Golem	钢魔像
+creature	Stone Gargoyle	石像鬼
+creature	Stone Golem	石人
+creature	Storm Elemental	雷元素
+creature	Stormbird	暴风鸟
+creature	Swordsman	剑士
+creature	Thunderbird	雷鸟
+creature	Titan	泰坦巨人
+creature	Troglodyte	洞穴人
+creature	Troll	恶鬼
+creature	Unicorn	独角兽
+creature	Vampire	吸血鬼
+creature	Vampire Lord	吸血鬼王
+creature	Walking Dead	行尸
+creature	War Mammoth	猛犸战象
+creature	War Unicorn	独角神兽
+creature	Water Elemental	水元素
+creature	Wight	幽灵
+creature	Wolf Raider	恶狼斗士
+creature	Wolf Rider	恶狼骑士
+creature	Wood Elf	木精灵
+creature	Wraith	阴魂
+creature	Wyvern	飞龙
+creature	Wyvern Monarch	飞龙王
+creature	Yeti	雪人
+creature	Yeti Runemaster	雪人符文师
+creature	Zealot	祭司
+creature	Zombie	僵尸
+faction	Blue	蓝色
+faction	Green	绿色
+faction	Orange	橙色
+faction	Pink	粉色
+faction	Purple	紫色
+faction	Red	红色
+faction	Tan	棕色
+faction	Teal	青色
+machine	Ammo Cart	弹药车
+machine	Ballista	弩车
+machine	Cannon	大炮
+machine	Catapult	投石车
+machine	First Aid Tent	急救帐篷
+machine	Spellbook	魔法书
+skill	Air Magic	气系魔法
+skill	Archery	箭术
+skill	Armorer	防御术
+skill	Artillery	炮术
+skill	Ballistics	弹道术
+skill	Diplomacy	外交术
+skill	Eagle Eye	鹰眼术
+skill	Earth Magic	土系魔法
+skill	Estates	理财术
+skill	Fire Magic	火系魔法
+skill	First Aid	急救术
+skill	Intelligence	智力
+skill	Interference	干扰术
+skill	Leadership	领导术
+skill	Learning	学习能力
+skill	Logistics	后勤学
+skill	Luck	幸运术
+skill	Mysticism	神秘术
+skill	Navigation	航海术
+skill	Necromancy	招魂术
+skill	Offense	进攻术
+skill	Pathfinding	寻路术
+skill	Resistance	抵抗力
+skill	Runes	符文术
+skill	Scholar	学者
+skill	Scouting	侦察术
+skill	Sorcery	魔力
+skill	Tactics	战术
+skill	Water Magic	水系魔法
+skill	Wisdom	智慧术
+skilllevel	Advanced	中级
+skilllevel	Basic	初级
+skilllevel	Expert	高级
+slot	armor	铠甲位
+slot	cloak	披风位
+slot	feet	鞋子位
+slot	helm	头盔位
+slot	lefthand	左手位
+slot	neck	项链位
+slot	righthand	右手位
+slot	shield	盾牌位
+slot	weapon	武器位
+slotgroup	armor	铠甲位
+slotgroup	cloak	披风位
+slotgroup	feet	鞋子位
+slotgroup	hand	手部位
+slotgroup	helm	头盔位
+slotgroup	inventory	背包
+slotgroup	neck	项链位
+slotgroup	shield	盾牌位
+slotgroup	side	杂物位
+slotgroup	weapon	武器位
+spell	Air Shield	大气神盾
+spell	Animate Dead	聚灵奇术
+spell	Anti-Magic	抗魔大法
+spell	Armageddon	末日审判
+spell	Berserk	丧心病狂
+spell	Bless	祝福
+spell	Blind	双目失明
+spell	Bloodlust	嗜血奇术
+spell	Chain Lightning	连锁闪电
+spell	Clone	镜像大法
+spell	Counterstrike	反戈一击
+spell	Cure	疗伤
+spell	Curse	诅咒
+spell	Death Ripple	死亡波纹
+spell	Destroy Undead	亡灵杀手
+spell	Dimension Door	异次元之门
+spell	Disguise	伪装大法
+spell	Dispel	驱魔大法
+spell	Disrupting Ray	瓦解射线
+spell	Earthquake	地动山摇
+spell	Fire Shield	烈火神盾
+spell	Fire Wall	烈火魔墙
+spell	Fireball	连珠火球
+spell	Fly	飞行奇术
+spell	Force Field	力场护盾
+spell	Forgetfulness	失忆大法
+spell	Fortune	幸运之神
+spell	Frenzy	孤注一掷
+spell	Frost Ring	寒冰魔环
+spell	Haste	攻击加速
+spell	Hypnotize	蛊惑人心
+spell	Ice Bolt	霹雳寒冰
+spell	Implosion	雷鸣爆弹
+spell	Inferno	地狱烈焰
+spell	Land Mine	埋设地雷
+spell	Lightning Bolt	霹雳闪电
+spell	Magic Arrow	魔法神箭
+spell	Magic Mirror	魔法神镜
+spell	Meteor Shower	流星火雨
+spell	Mirth	欢欣鼓舞
+spell	Misfortune	大难临头
+spell	Prayer	祈祷
+spell	Precision	百发百中
+spell	Protection from Air	御气奇术
+spell	Protection from Earth	御土奇术
+spell	Protection from Fire	御火奇术
+spell	Protection from Water	御水奇术
+spell	Quicksand	流沙陷阱
+spell	Remove Obstacle	驱除障碍
+spell	Resurrection	转世重生
+spell	Sacrifice	牺牲
+spell	Scuttle Boat	摧毁船只
+spell	Shield	护体神盾
+spell	Slayer	屠戮成性
+spell	Slow	迟缓大法
+spell	Sorrow	悲痛欲绝
+spell	Stone Skin	护体石肤
+spell	Summon Air Elemental	召唤雾元素
+spell	Summon Boat	召船术
+spell	Summon Earth Elemental	召唤土元素
+spell	Summon Fire Elemental	召唤火元素
+spell	Summon Water Elemental	召唤水元素
+spell	Teleport	瞬间移动
+spell	Titan's Lightning Bolt	泰坦之箭
+spell	Town Portal	回城
+spell	View Air	透视大气
+spell	View Earth	透视大地
+spell	Visions	透视之眼
+spell	Water Walk	凌波微步
+spell	Weakness	虚弱无力
+title	Heroes Chronicles	英雄传说
+title	Horn of the Abyss	深渊号角
+title	Restoration of Erathia	埃拉西亚的光复
+title	Shadow of Death	死亡阴影
+town	Bulwark	棱堡
+town	Castle	城堡
+town	Conflux	元素城
+town	Cove	港口
+town	Dungeon	地下城
+town	Factory	工厂
+town	Fortress	要塞
+town	Inferno	地狱
+town	Necropolis	墓园
+town	Rampart	壁垒
+town	Stronghold	据点
+town	Tower	塔楼
+
+# Artifact names, full set (added for the artifact dropdowns)
+artifact	Ambassador's Sash	大使勋带
+artifact	Amulet of the Undertaker	亡灵护身符
+artifact	Angel Feather Arrows	天羽箭
+artifact	Angel Wings	炽天之翼
+artifact	Armor of Wonder	神奇战甲
+artifact	Arms of Legion	天赐神臂
+artifact	Badge of Courage	勇气勋章
+artifact	Bird of Perception	神目鸟
+artifact	Blackshard of the Dead Knight	黑魔剑
+artifact	Boots of Levitation	水神靴
+artifact	Boots of Polarity	抗魔靴
+artifact	Boots of Speed	神行靴
+artifact	Bow of Elven Cherrywood	树精灵之弓
+artifact	Bowstring of the Unicorn's Mane	神兽之鬃
+artifact	Breastplate of Brimstone	黄金甲
+artifact	Breastplate of Petrified Wood	藤木甲
+artifact	Buckler of the Gnoll King	狼人王盾
+artifact	Cape of Conjuring	魔法披风
+artifact	Cape of Velocity	极速披风
+artifact	Cards of Prophecy	预言卡
+artifact	Celestial Necklace of Bliss	极乐项链
+artifact	Centaur's Axe	人马战斧
+artifact	Charm of Mana	魔力护符
+artifact	Clover of Fortune	幸运三叶草
+artifact	Collar of Conjuring	魔力项圈
+artifact	Crest of Valor	勇士勋章
+artifact	Crown of Dragontooth	龙牙冠
+artifact	Crown of the Supreme Magi	智慧之冠
+artifact	Dead Man's Boots	死神靴
+artifact	Diplomat's Ring	礼仪之戒
+artifact	Dragon Scale Armor	龙甲
+artifact	Dragon Scale Shield	龙盾
+artifact	Dragon Wing Tabard	龙翼袍
+artifact	Dragonbone Greaves	龙骨胫甲
+artifact	Emblem of Cognizance	真理徽章
+artifact	Endless Bag of Gold	黄金袋
+artifact	Endless Purse of Gold	黄金囊
+artifact	Endless Sack of Gold	黄金包
+artifact	Equestrian's Gloves	骑士手套
+artifact	Everflowing Crystal Cloak	水晶披风
+artifact	Everpouring Vial of Mercury	水银瓶
+artifact	Eversmoking Ring of Sulfur	硫磺指环
+artifact	Garniture of Interference	抗魔链
+artifact	Glyph of Gallantry	勇士令
+artifact	Golden Bow	黄金弓
+artifact	Greater Gnoll's Flail	狼人连枷
+artifact	Head of Legion	天赐神首
+artifact	Hellstorm Helmet	地狱王冠
+artifact	Helm of Chaos	混沌之冠
+artifact	Helm of Heavenly Enlightenment	神谕之冠
+artifact	Helm of the Alabaster Unicorn	神兽之冠
+artifact	Hourglass of the Evil Hour	恶运沙漏
+artifact	Inexhaustible Cart of Lumber	木材车
+artifact	Inexhaustible Cart of Ore	矿石车
+artifact	Ladybird of Luck	幸运鸟
+artifact	Legs of Legion	天赐神足
+artifact	Lion's Shield of Courage	狮王盾
+artifact	Loins of Legion	天赐神胯
+artifact	Mystic Orb of Mana	魔力球
+artifact	Necklace of Dragonteeth	龙牙项链
+artifact	Necklace of Ocean Guidance	海洋指引项链
+artifact	Necklace of Swiftness	迅捷项链
+artifact	Ogre's Club of Havoc	恶魔之棒
+artifact	Orb of Driving Rain	水灵球
+artifact	Orb of Inhibition	禁魔球
+artifact	Orb of Silt	土灵球
+artifact	Orb of Tempestuous Fire	火灵球
+artifact	Orb of Vulnerability	毁灭之球
+artifact	Orb of the Firmament	气灵球
+artifact	Pendant of Courage	勇气挂件
+artifact	Pendant of Death	死神挂件
+artifact	Pendant of Dispassion	冷静挂件
+artifact	Pendant of Free Will	自由挂件
+artifact	Pendant of Holiness	神圣挂件
+artifact	Pendant of Life	生命挂件
+artifact	Pendant of Negativity	电神挂件
+artifact	Pendant of Second Sight	光明挂件
+artifact	Pendant of Total Recall	清醒挂件
+artifact	Quiet Eye of the Dragon	龙眼戒
+artifact	Recanter's Cloak	禁魔披风
+artifact	Red Dragon Flame Tongue	赤龙剑
+artifact	Rib Cage	骨质胸甲
+artifact	Ring of Conjuring	魔戒
+artifact	Ring of Infinite Gems	宝石戒指
+artifact	Ring of Life	生命之戒
+artifact	Ring of Vitality	活力之戒
+artifact	Ring of the Wayfarer	旅行者之戒
+artifact	Sandals of the Saint	圣靴
+artifact	Scales of the Greater Basilisk	大蛇神胸甲
+artifact	Sea Captain's Hat	航海家之帽
+artifact	Sentinel's Shield	守护神之盾
+artifact	Shackles of War	战争枷锁
+artifact	Shield of the Damned	邪盾
+artifact	Shield of the Dwarven Lords	矮人王盾
+artifact	Shield of the Yawning Dead	亡灵盾
+artifact	Skull Helmet	骷髅冠
+artifact	Speculum	窥镜
+artifact	Spellbinder's Hat	魔法师之帽
+artifact	Sphere of Permanence	永恒之球
+artifact	Spirit of Oppression	禁锢之灵
+artifact	Spyglass	望远镜
+artifact	Statesman's Medal	政治家勋章
+artifact	Still Eye of the Dragon	龙眼指环
+artifact	Stoic Watchman	火眼人
+artifact	Surcoat of Counterpoise	抗魔披风
+artifact	Sword of Hellfire	火神剑
+artifact	Sword of Judgement	先知剑
+artifact	Talisman of Mana	魔法护符
+artifact	Targ of the Rampaging Ogre	狂魔盾
+artifact	Thunder Helmet	雷神之盔
+artifact	Titan's Cuirass	泰坦战甲
+artifact	Titan's Gladius	泰坦之剑
+artifact	Tome of Air	气系魔法书
+artifact	Tome of Earth	土系魔法书
+artifact	Tome of Fire	火系魔法书
+artifact	Tome of Water	水系魔法书
+artifact	Torso of Legion	天赐神躯
+artifact	Tunic of the Cyclops King	巨人战甲
+artifact	Vampire's Cowl	吸血鬼披风
+artifact	Vial of Lifeblood	活力圣瓶
+artifact	Armageddon's Blade	末日之刃
+artifact	Vial of Dragon Blood	龙之血瓶
+artifact	Admiral's Hat	海洋之帽
+artifact	Angelic Alliance	天使联盟
+artifact	Armor of the Damned	诅咒铠甲
+artifact	Bow of the Sharpshooter	幻影神弓
+artifact	Cloak of the Undead King	鬼王斗蓬
+artifact	Cornucopia	丰收之角
+artifact	Elixir of Life	神圣血瓶
+artifact	Power of the Dragon Father	龙王神力
+artifact	Ring of the Magi	法师之戒
+artifact	Statue of Legion	天赐神兵
+artifact	Titan's Thunder	泰坦之箭
+artifact	Wizard's Well	魔力源泉
+artifact	Cape of Silence	沉默斗篷
+artifact	Charm of Eclipse	日暮护符
+artifact	Crown of the Five Seas	七海之冠
+artifact	Demon's Horseshoe	恶魔马蹄铁
+artifact	Diplomat's Cloak	外交官斗篷
+artifact	Golden Goose	金鹅
+artifact	Hideous Mask	魔鬼面具
+artifact	Ironfist of the Ogre	食人魔铁拳
+artifact	Pendant of Downfall	堕落坠饰
+artifact	Pendant of Reflection	抗魔坠饰
+artifact	Plate of Dying Light	死光战甲
+artifact	Ring of Oblivion	湮没之戒
+artifact	Ring of Suppression	压制之戒
+artifact	Royal Armor of Nix	皇家海妖战甲
+artifact	Runes of Imminency	压制符文
+artifact	Seal of Sunset	落日印章
+artifact	Shaman's Puppet	萨满傀儡
+artifact	Shield of Naval Glory	海军荣耀之盾
+artifact	Sleepkeeper	守夜者之剑
+artifact	Trident of Dominion	统御三叉戟
+artifact	Wayfarer's Boots	探索者之靴
+building	Mage Guild 1	1级魔法行会
+building	Mage Guild 2	2级魔法行会
+building	Mage Guild 3	3级魔法行会
+building	Mage Guild 4	4级魔法行会
+building	Mage Guild 5	5级魔法行会
+building	Tavern	酒馆
+building	Shipyard	船坞
+building	Fort	堡垒
+building	Citadel	大本营
+building	Village Hall	议事堂
+building	Town Hall	内政厅
+building	City Hall	议会
+building	Capitol	国会
+building	Marketplace	市场
+building	Resource Silo	物资仓库
+building	Blacksmith	铁匠铺
+building	Moat	护城河
+building	Shipyard with ship	有船的船坞
+building	Lighthouse	灯塔
+building	Griffin Horde	狮鹫城堡
+building	Royal Griffin Horde	皇家狮鹫城堡
+building	Stables	马厩
+building	Tavern Upgrade	酒馆升级
+building	Mystic Garden	神秘花园
+building	Dwarf Horde	矮人群
+building	Battle Dwarf Horde	战斗矮人群
+building	Rainbow	彩虹
+building	Treasury	金库
+building	Artifact Merchants	宝物商店
+building	Stone Gargoyle Horde	石像鬼群
+building	Obsidian Gargoyle Horde	石像怪群
+building	Watchtower	了望塔
+building	Library	图书馆
+building	Wall of Glyphic Knowledge	智慧墙
+building	Imp Horde	小怪物群
+building	Familiar Horde	大妖精群
+building	Brimstone Stormclouds	硫云风暴
+building	Castle Gate	城堡大门
+building	Order of Fire	烈火魔柱
+building	Hell Hound Horde	地狱猎犬群
+building	Cerberus Horde	三首猎犬群
+building	Cover of Darkness	黑暗天幕
+building	Skeleton Horde	骷髅兵群
+building	Skeleton Warrior Horde	骷髅勇士群
+building	Necromancy Amplifier	招魂塔
+building	Skeleton Transformer	骷髅转换场
+building	Troglodyte Horde	洞穴人群
+building	Infernal Troglodyte Horde	地狱洞穴人群
+building	Mana Vortex	魔力漩涡
+building	Portal of Summoning	召唤之门
+building	Academy of Battle Scholars	战术学院
+building	Escape Tunnel	遁逸之路
+building	Goblin Horde	大耳怪群
+building	Hobgoblin Horde	大耳怪王群
+building	Freelancers Guild	自由职业者协会
+building	Ballista Works	弩车工场
+building	Hall of Valhalla	英烈祠
+building	Defense Cage	栏笼
+building	Gnoll Horde	狼人群
+building	Gnoll Marauder Horde	大狼人群
+building	Siege Defense	攻城防御
+building	Siege Attack	攻城攻击
+building	Pixie Horde	小精灵群
+building	Sprite Horde	精灵群
+building	never used	未使用
+building	Magic University	魔法大学
+building	unused	未使用
+building	Guardhouse	岗楼
+building	Archers' Tower	射手塔楼
+building	Griffin Tower	狮鹫塔楼
+building	Barracks	兵营
+building	Monastery	寺院
+building	Training Grounds	训练场
+building	Portal of Glory	云中城
+building	Upg. Guardhouse	高级岗楼
+building	Upg. Archers' Tower	高级射手塔楼
+building	Upg. Griffin Tower	高级狮鹫塔楼
+building	Upg. Barracks	高级兵营
+building	Upg. Monastery	高级寺院
+building	Upg. Training Grounds	高级训练场
+building	Upg. Portal of Glory	高级云中城
+building	Centaur Stables	人马厩
+building	Dwarf Cottage	矮人村舍
+building	Homestead	木屋
+building	Enchanted Spring	魔泉
+building	Dendroid Arches	枯木拱门
+building	Unicorn Glade	林间圣地
+building	Dragon Cliffs	龙崖
+building	Upg. Centaur Stables	高级人马厩
+building	Upg. Dwarf Cottage	高级矮人村舍
+building	Upg. Homestead	高级木屋
+building	Upg. Enchanted Spring	高级魔泉
+building	Upg. Dendroid Arches	高级枯木拱门
+building	Upg. Unicorn Glade	高级林间圣地
+building	Upg. Dragon Cliffs	高级龙崖
+building	Workshop	钟楼
+building	Parapet	鬼楼
+building	Golem Factory	制造工场
+building	Mage Tower	法师塔
+building	Altar of Wishes	祈愿神坛
+building	Golden Pavilion	金色帐篷
+building	Cloud Temple	云殿
+building	Upg. Workshop	高级钟楼
+building	Upg. Parapet	高级鬼楼
+building	Upg. Golem Factory	高级制造工场
+building	Upg. Mage Tower	高级法师塔
+building	Upg. Altar of Wishes	高级祈愿神坛
+building	Upg. Golden Pavilion	高级金色帐篷
+building	Upg. Cloud Temple	高级云殿
+building	Imp Crucible	怪物熔炉
+building	Hall of Sins	罪恶殿堂
+building	Kennels	狗窝
+building	Demon Gate	恶鬼之门
+building	Hell Hole	黄泉鬼穴
+building	Fire Lake	烈火神殿
+building	Forsaken Palace	恶魔殿
+building	Upg. Imp Crucible	高级怪物熔炉
+building	Upg. Hall of Sins	高级罪恶殿堂
+building	Upg. Kennels	高级狗窝
+building	Upg. Demon Gate	高级恶鬼之门
+building	Upg. Hell Hole	高级黄泉鬼穴
+building	Upg. Fire Lake	高级烈火神殿
+building	Upg. Forsaken Palace	高级恶魔殿
+building	Cursed Temple	邪庙
+building	Graveyard	坟地
+building	Tomb of Souls	灵墓
+building	Estate	幽宅
+building	Mausoleum	陵墓
+building	Hall of Darkness	暗黑殿
+building	Dragon Vault	龙之顶
+building	Upg. Cursed Temple	高级邪庙
+building	Upg. Graveyard	高级坟地
+building	Upg. Tomb of Souls	高级灵墓
+building	Upg. Estate	高级幽宅
+building	Upg. Mausoleum	高级陵墓
+building	Upg. Hall of Darkness	高级暗黑殿
+building	Upg. Dragon Vault	高级龙之顶
+building	Warren	暗穴
+building	Harpy Loft	鸟阁
+building	Pillar of Eyes	邪眼之柱
+building	Chapel of Stilled Voices	静默之堂
+building	Labyrinth	迷宫
+building	Manticore Lair	蝎狮巢
+building	Dragon Cave	龙穴
+building	Upg. Warren	高级暗穴
+building	Upg. Harpy Loft	高级鸟阁
+building	Upg. Pillar of Eyes	高级邪眼之柱
+building	Upg. Stilled Voices	高级静默之堂
+building	Upg. Labyrinth	高级迷宫
+building	Upg. Manticore Lair	高级蝎狮巢
+building	Upg. Dragon Cave	高级龙穴
+building	Goblin Barracks	大耳怪营
+building	Wolf Pen	狼舍
+building	Orc Tower	兽人塔
+building	Ogre Fort	食人魔堡垒
+building	Cliff Nest	壁巢
+building	Cyclops Cave	独眼洞穴
+building	Behemoth Lair	比蒙巢穴
+building	Upg. Goblin Barracks	高级大耳怪营
+building	Upg. Wolf Pen	高级狼舍
+building	Upg. Orc Tower	高级兽人塔
+building	Upg. Ogre Fort	高级食人魔堡垒
+building	Upg. Cliff Nest	高级壁巢
+building	Upg. Cyclops Cave	高级独眼洞穴
+building	Upg. Behemoth Lair	高级比蒙巢穴
+building	Gnoll Hut	狼屋
+building	Lizard Den	蜥蜴巢
+building	Serpent Fly Hive	毒蝇巢
+building	Basilisk Pit	蜥蜴洞
+building	Gorgon Lair	野牛棚
+building	Wyvern Nest	飞龙巢
+building	Hydra Pond	九头怪池塘
+building	Upg. Gnoll Hut	高级狼屋
+building	Upg. Lizard Den	高级蜥蜴巢
+building	Upg. Serpent Fly Hive	高级毒蝇巢
+building	Upg. Basilisk Pit	高级蜥蜴洞
+building	Upg. Gorgon Lair	高级野牛棚
+building	Upg. Wyvern Nest	高级飞龙巢
+building	Upg. Hydra Pond	高级九头怪池塘
+building	Magic Lantern	精灵花园
+building	Altar of Air	空气神坛
+building	Altar of Water	流水神坛
+building	Altar of Fire	烈火神坛
+building	Altar of Earth	大地神坛
+building	Altar of Thought	精神神坛
+building	Pyre	凤凰巢
+building	Upg. Magic Lantern	高级精灵花园
+building	Upg. Altar of Air	高级空气神坛
+building	Upg. Altar of Water	高级流水神坛
+building	Upg. Altar of Fire	高级烈火神坛
+building	Upg. Altar of Earth	高级大地神坛
+building	Upg. Altar of Thought	高级精神神坛
+building	Upg. Pyre	高级凤凰巢
+building	Level 1 Creature Generator	1级兵种生产建筑
+building	Level 2 Creature Generator	2级兵种生产建筑
+building	Level 3 Creature Generator	3级兵种生产建筑
+building	Level 4 Creature Generator	4级兵种生产建筑
+building	Level 5 Creature Generator	5级兵种生产建筑
+building	Level 6 Creature Generator	6级兵种生产建筑
+building	Level 7 Creature Generator	7级兵种生产建筑
+building	Upg. Level 1 Creature Generator	升级后的1级兵种生产建筑
+building	Upg. Level 2 Creature Generator	升级后的2级兵种生产建筑
+building	Upg. Level 3 Creature Generator	升级后的3级兵种生产建筑
+building	Upg. Level 4 Creature Generator	升级后的4级兵种生产建筑
+building	Upg. Level 5 Creature Generator	升级后的5级兵种生产建筑
+building	Upg. Level 6 Creature Generator	升级后的6级兵种生产建筑
+building	Upg. Level 7 Creature Generator	升级后的7级兵种生产建筑
+building	Treefolk Horde	树精群
+building	Briar Treefolk Horde	荆棘树精群
+building	Castle	城堡
+building	Grail building	圣杯建筑
