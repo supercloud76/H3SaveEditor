@@ -36,13 +36,9 @@ public class MainForm : Form
     private readonly ToolStripStatusLabel StatusLabel = new("");
     // AutoSize=false everywhere: .NET's default true makes layout measure every dropdown
     // item on first show, which cost seconds on the inventory/equipment/army tabs.
-    // Which of the two lists is showing is the first thing anyone decides in this window, so it gets
-    // two things to press instead of a box to open. They remember which one was last pressed.
-    private readonly Button BtnHeroes = new() { AutoSize = false, FlatStyle = FlatStyle.Flat };
-    private readonly Button BtnTowns = new() { AutoSize = false, FlatStyle = FlatStyle.Flat };
-    // Which list is showing is what those two buttons decide; a plain button has no pressed state of its
-    // own, so the answer is kept here and the buttons are drawn from it.
-    private bool ListShowsHeroes = true;
+    // The two lists are switched the same way the detail panels on the right are switched: one tab
+    // strip, one page per list.
+    private readonly TabControl ListTabs = new() { Dock = DockStyle.Fill };
     private readonly TextBox SearchBox = new();
     private readonly ToolStripDropDown FactionDrop = new();
     private readonly CheckedListBox FactionBox = new() { CheckOnClick = true, IntegralHeight = false, Width = S(150), Height = S(200) };
@@ -195,20 +191,10 @@ public class MainForm : Form
         TbSaveAs.Click += (_, _) => DoSaveAs();
         Toolbar.Items.AddRange(new ToolStripItem[] { TbOpen, TbSave, TbSaveAs });
 
-        BtnHeroes.Text = I18n.T("Heroes");
-        BtnTowns.Text = I18n.T("Towns");
-        BtnHeroes.SetBounds(0, S(8), S(54), S(23));
-        BtnTowns.SetBounds(S(58), S(8), S(54), S(23));
-        BtnHeroes.Click += (_, _) => ShowListMode(true);
-        BtnTowns.Click += (_, _) => ShowListMode(false);
-        // Heroes are what the window opens with, so this button starts looking pressed; the lists are
-        // already built showing heroes, so nothing else has to move yet.
-        ListShowsHeroes = true;
-        PaintModeButtons();
-
+        // Nothing sits to the left of the search row any more, so it starts at the left edge.
         var searchLabel = new Label { Text = I18n.T("Search"), AutoSize = true, Padding = new Padding(0, S(6), 0, 0) };
         SearchBox.PlaceholderText = I18n.T("hero name or text");
-        SearchBox.SetBounds(S(172), S(8), S(220), S(23));
+        SearchBox.SetBounds(S(62), S(8), S(220), S(23));
         SearchBox.TextChanged += (_, _) => { PopulateHeroList(); PopulateTownList(); };
 
         HeroList.Dock = DockStyle.Fill;
@@ -235,7 +221,6 @@ public class MainForm : Form
         TownList.FullRowSelect = true;
         TownList.HideSelection = false;
         TownList.MultiSelect = false;
-        TownList.Visible = false;
         TownList.Columns.Add(I18n.T("Town"), S(200));
         TownList.Columns.Add(I18n.T("Faction"), S(100));
         TownList.Columns.Add(I18n.T("Type"), S(110));
@@ -272,13 +257,29 @@ public class MainForm : Form
         facPanel.Controls.Add(facBtns);
         // A plain Panel has no PreferredSize, so the host must keep the panel's own size.
         FactionDrop.Items.Add(new ToolStripControlHost(facPanel) { AutoSize = false, Size = new Size(S(170), S(250)) });
-        SearchPanel.Controls.Add(BtnHeroes);
-        SearchPanel.Controls.Add(BtnTowns);
         SearchPanel.Controls.Add(searchLabel);
         SearchPanel.Controls.Add(SearchBox);
-        var listPanel = new Panel { Dock = DockStyle.Fill };
-        listPanel.Controls.Add(HeroList);
-        listPanel.Controls.Add(TownList);
+        // One page per list; the tab strip is the switch, and the page that is showing is the only one
+        // that draws its list. Heroes stay first, as before.
+        var heroPage = new TabPage(I18n.T("Heroes"));
+        var townPage = new TabPage(I18n.T("Towns"));
+        heroPage.Controls.Add(HeroList);
+        townPage.Controls.Add(TownList);
+        ListTabs.TabPages.Add(heroPage);
+        ListTabs.TabPages.Add(townPage);
+        // The search row belongs right above the list it filters, so it moves to the page that is showing;
+        // it is added last there, which is what keeps it on the top edge of the page above the list.
+        ListTabs.SelectedIndexChanged += (_, _) =>
+        {
+            var page = ListTabs.SelectedTab;
+            if (page != null && !ReferenceEquals(SearchPanel.Parent, page))
+            {
+                SearchPanel.Parent?.Controls.Remove(SearchPanel);
+                page.Controls.Add(SearchPanel);
+            }
+            ShowListSide(ListTabs.SelectedIndex == 0);
+        };
+        heroPage.Controls.Add(SearchPanel);
 
         var split = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1000, 600) };
         MainSplit = split;
@@ -297,8 +298,7 @@ public class MainForm : Form
             ApplySectionSpacing();
         };
         split.Panel1.Padding = new Padding(S(8));
-        split.Panel1.Controls.Add(listPanel);
-        split.Panel1.Controls.Add(SearchPanel);
+        split.Panel1.Controls.Add(ListTabs);
         split.Panel2.Padding = new Padding(S(8));
         split.Panel2.Controls.Add(Tabs);
         split.Panel2.Controls.Add(TownTabs);
@@ -1246,28 +1246,12 @@ public class MainForm : Form
 
     // ---------------- faction filter ----------------
 
-    /// <summary>Show one of the two lists on the left. The two buttons above them are the only way in, so
-    /// everything that depends on which list is showing goes through here, and the buttons are drawn to
-    /// match: the button of the list that is showing is the highlighted one.</summary>
-    private void ShowListMode(bool heroes)
+    /// <summary>The tab page that is not showing already hides its list, so the only things a switch has
+    /// to move are the detail side on the right and the faction list, which both follow the selected tab.</summary>
+    private void ShowListSide(bool heroes)
     {
-        if (ListShowsHeroes == heroes) return;
-        ListShowsHeroes = heroes;
-        PaintModeButtons();
-        HeroList.Visible = heroes; TownList.Visible = !heroes;
         Tabs.Visible = heroes; TownTabs.Visible = !heroes;
         RebuildFactionFilter();
-    }
-
-    /// <summary>Draw the two buttons: the one that matches what is showing is filled with the selection
-    /// colour so it reads as the pressed one, the other stays plain.</summary>
-    private void PaintModeButtons()
-    {
-        foreach (var (btn, on) in new[] { (BtnHeroes, ListShowsHeroes), (BtnTowns, !ListShowsHeroes) })
-        {
-            btn.BackColor = on ? SystemColors.Highlight : SystemColors.Control;
-            btn.ForeColor = on ? SystemColors.HighlightText : SystemColors.ControlText;
-        }
     }
     private void OnHeroColumnClick(int column)
     {
@@ -1295,7 +1279,7 @@ public class MainForm : Form
         var names = new List<string>();
         if (Sf != null)
         {
-            if (ListShowsHeroes)
+            if (ListTabs.SelectedIndex == 0)
                 foreach (var h in Sf.Heroes)
                 {
                     var f = h.Profile.FormatFaction(h.V);
@@ -2204,7 +2188,7 @@ public class MainForm : Form
     {
         TbSave.Enabled = TbSaveAs.Enabled = !empty;
         Tabs.Enabled = TownTabs.Enabled = !empty;
-        HeroList.Enabled = TownList.Enabled = SearchBox.Enabled = BtnHeroes.Enabled = BtnTowns.Enabled = !empty;
+        HeroList.Enabled = TownList.Enabled = SearchBox.Enabled = ListTabs.Enabled = !empty;
         if (empty)
         {
             MapNameLabel.Text = I18n.T("Map") + ":";
@@ -2724,7 +2708,7 @@ public class MainForm : Form
 
     public void TestSelectTown(int index, int tab = 1)
     {
-        if (ListShowsHeroes) ShowListMode(false);
+        if (ListTabs.SelectedIndex != 1) ListTabs.SelectedIndex = 1;
         TownList.Items[index].Selected = true;
         ShowTown(TownList.Items[index].Tag as Town);
         TownTabs.SelectedIndex = Math.Clamp(tab, 0, TownTabs.TabCount - 1);
