@@ -57,7 +57,7 @@ msgid "Assemble {0}"
 msgstr "组装 {0}"
 
 msgid "Attack"
-msgstr "攻击力"
+msgstr "攻击"
 
 msgid "Available languages:"
 msgstr "可用语言："
@@ -120,7 +120,7 @@ msgid "Compressed file ended before the end-of-stream marker was reached"
 msgstr "压缩文件在流结束标记之前就已结束"
 
 msgid "Defense"
-msgstr "防御力"
+msgstr "防御"
 
 msgid "Description"
 msgstr "描述"
@@ -195,7 +195,7 @@ msgid "Inventory too full"
 msgstr "背包空间不足"
 
 msgid "Knowledge"
-msgstr "知识力"
+msgstr "知识"
 
 msgid "Left hand"
 msgstr "左手"
@@ -228,11 +228,11 @@ msgstr "上移"
 msgid "Move {0}"
 msgstr "移动 {0}"
 
-msgid "Movement"
-msgstr "移动力"
-
 msgid "Movement left"
 msgstr "剩余移动力"
+
+msgid "Movement left / total"
+msgstr "剩余移动力/总移动力"
 
 msgid "Movement total"
 msgstr "总移动力"

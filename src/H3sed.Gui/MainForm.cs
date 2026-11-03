@@ -201,7 +201,7 @@ public class MainForm : Form
         HeroList.Columns.Add(I18n.T("Defense"), S(46));
         HeroList.Columns.Add(I18n.T("Power"), S(42));
         HeroList.Columns.Add(I18n.T("Knowledge"), S(46));
-        HeroList.Columns.Add(I18n.T("Movement"), S(70));
+        HeroList.Columns.Add(I18n.T("Movement left / total"), S(150));
         HeroList.Columns.Add(I18n.T("Mana"), S(44));
         HeroList.Columns.Add(I18n.T("Status"), S(58));
         HeroColumnTitles = HeroList.Columns.Cast<ColumnHeader>().Select(c => c.Text).ToArray();
@@ -313,13 +313,22 @@ public class MainForm : Form
     }
 
     /// <summary>
-    /// Section gaps are recomputed from the monitor DPI at load time (14 px at 96 DPI,
-    /// scaled up proportionally on high-DPI screens) so spacing looks the same everywhere.
+    /// Section gaps are recomputed from the monitor DPI at load time (14 px at 96 DPI, scaled up
+    /// proportionally on high-DPI screens) so spacing looks the same everywhere. This runs after the
+    /// remembered column widths have been applied, so it is also the one place that can promise a column
+    /// is never narrower than its own header: a header title can get longer between versions, and a
+    /// half-shown title reads as broken. The extra width is the sort arrow and the header's own padding.
     /// </summary>
     private void ApplySectionSpacing()
     {
         float f = DeviceDpi / 96f;
         int gap = (int)Math.Round(14 * f);
+        foreach (ListView list in new[] { HeroList, TownList })
+            foreach (ColumnHeader c in list.Columns)
+            {
+                int need = TextRenderer.MeasureText(c.Text, list.Font).Width + 14;
+                if (c.Width < need) c.Width = need;
+            }
         MapTop.Height = (int)Math.Round(24 * f) + gap;
         MapPanel.Padding = new Padding((int)Math.Round(8 * f), (int)Math.Round(4 * f), (int)Math.Round(8 * f), gap);
         MapDescLabel.Padding = new Padding(0, (int)Math.Round(5 * f), (int)Math.Round(6 * f), 0);

@@ -231,10 +231,10 @@ msgstr ""
 msgid "Move {0}"
 msgstr ""
 
-msgid "Movement"
+msgid "Movement left"
 msgstr ""
 
-msgid "Movement left"
+msgid "Movement left / total"
 msgstr ""
 
 msgid "Movement total"
