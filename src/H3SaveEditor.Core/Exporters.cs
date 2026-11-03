@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>Hero/town data export, mirroring h3sed's export commands and test dump format.</summary>
 public static class Exporters

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>All game-data tables and format parameters for one game version (or HoTA minor version).</summary>
 public sealed class VersionData
@@ -100,7 +100,7 @@ public sealed class TownBuildingTable
     public Dictionary<int, List<string>> Specials = new();
     public Dictionary<int, List<string>> Dwellings = new();
     /// <summary>Game prerequisites as race -&gt; building bit -&gt; bits that have to be built first,
-    /// read from h3data.json. The tables come from the 英雄世界 building trees, so a prerequisite
+    /// read from H3SaveEditor.json. The tables come from the 英雄世界 building trees, so a prerequisite
     /// that the tables do not name is simply absent (an under-estimate, never a wrong demand).</summary>
     public Dictionary<int, Dictionary<int, int[]>> Prereqs = new();
 
@@ -242,7 +242,7 @@ public sealed class TownBuildingTable
     }
 }
 
-/// <summary>Loads all version data tables from the embedded h3data.json resource.</summary>
+/// <summary>Loads all version data tables from the embedded H3SaveEditor.json resource.</summary>
 public static class GameData
 {
     /// <summary>Loaded once with the version tables; shared by every version.</summary>
@@ -259,8 +259,8 @@ public static class GameData
     {
         if (_versions != null) return _versions;
         var asm = typeof(GameData).Assembly;
-        using var stream = asm.GetManifestResourceStream("H3SaveEditor.Core.Data.h3data.json")
-            ?? throw new InvalidOperationException(I18n.T("Embedded h3data.json not found"));
+        using var stream = asm.GetManifestResourceStream("H3SaveEditor.Core.Data.H3SaveEditor.json")
+            ?? throw new InvalidOperationException(I18n.T("Embedded H3SaveEditor.json not found"));
         using var doc = JsonDocument.Parse(stream);
         var root = doc.RootElement;
         var versions = new Dictionary<string, VersionData>();

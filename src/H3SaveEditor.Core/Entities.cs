@@ -1,4 +1,4 @@
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 public sealed class HeroStats
 {

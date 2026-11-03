@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>
 /// Display-name overlay for the data tables. English keys stay in the model, the save files
@@ -14,7 +14,7 @@ public static class DataNames
     private static Dictionary<string, string>? _display;                       // english -> text
     private static Dictionary<string, Dictionary<string, string>>? _catDisplay; // category -> english -> text
     private static Dictionary<string, Dictionary<string, string>>? _reverse;   // category -> text -> english
-    private const string ResourceName = "H3SaveEditor.Core.Data.h3data_zh.names";
+    private const string ResourceName = "H3SaveEditor.Core.Data.H3SaveEditor_zh.names";
 
     /// <summary>True when the current UI language uses this overlay.</summary>
     public static bool Active => I18n.Language.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
@@ -50,7 +50,7 @@ public static class DataNames
             // the built-in texts, so translations can be reworded without recompiling.
             foreach (var dir in I18n.SearchDirs())
             {
-                var path = System.IO.Path.Combine(dir, "h3data_zh.names");
+                var path = System.IO.Path.Combine(dir, "H3SaveEditor_zh.names");
                 if (!System.IO.File.Exists(path)) continue;
                 foreach (var line in System.IO.File.ReadAllLines(path, Encoding.UTF8))
                 {

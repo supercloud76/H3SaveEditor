@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>
 /// Collects the translatable texts from the sources and keeps translation files in step with them.

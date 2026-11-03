@@ -25,7 +25,7 @@
 
 ## 数据名翻译层
 
-src/H3sed.Core/Data/h3data_zh.names 是 UTF-8 文本，每行「类别 TAB 英文key TAB 中文」，
+src/H3SaveEditor.Core/Data/H3SaveEditor_zh.names 是 UTF-8 文本，每行「类别 TAB 英文key TAB 中文」，
 行首井号是注释，作为嵌入资源发布。当前 783 行，按类别分布：artifact 227、building 211、
 creature 189、spell 70、skill 30、town 12、slotgroup 10、slot 9、faction 8、machine 6、
 title 4、skilllevel 3。
@@ -117,8 +117,8 @@ i18n extract 出来的 pot 与仓库里的一致；zh-cn.po 空译文 0；names 
 
 两条发布命令输出到同一个目录，两个程序共用一份 H3SaveEditor.Core.dll，i18n 两边拷的文件同名同内容：
 
-    dotnet publish src\H3sed.Gui\H3sed.Gui.csproj -c Release -o <目录>
-    dotnet publish src\H3sed.Cli\H3sed.Cli.csproj -c Release -o <同一个目录>
+    dotnet publish src\H3SaveEditor.Gui\H3SaveEditor.Gui.csproj -c Release -o <目录>
+    dotnet publish src\H3SaveEditor.Cli\H3SaveEditor.Cli.csproj -c Release -o <同一个目录>
     Copy-Item README.md DEVELOPMENT.md <目录>\
     Compress-Archive -Path <目录> -DestinationPath H3SaveEditor-1.0-win-x64.zip
 

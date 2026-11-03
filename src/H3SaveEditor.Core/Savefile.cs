@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 public sealed class Savefile
 {

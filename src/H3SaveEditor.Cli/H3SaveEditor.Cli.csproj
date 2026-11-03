@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- The shipped command line program is H3SaveEditor.cli; the project name and namespace stay H3sed.Cli. -->
+    <!-- Assembly name keeps the lower-case .cli suffix the user asked for. -->
     <AssemblyName>H3SaveEditor.cli</AssemblyName>
     <TargetFramework>net9.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,15 +10,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\H3sed.Core\H3sed.Core.csproj" />
+    <ProjectReference Include="..\H3SaveEditor.Core\H3SaveEditor.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Translation files are mounted at run time, so they ship beside the program. -->
     <Content Include="..\..\etc\i18n\h3sed.*.po;..\..\etc\i18n\h3sed.*.mo"
              Link="i18n\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\H3sed.Core\Data\h3data_zh.names"
-             Link="i18n\h3data_zh.names" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\H3SaveEditor.Core\Data\H3SaveEditor_zh.names"
+             Link="i18n\H3SaveEditor_zh.names" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

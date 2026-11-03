@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>H3SaveEditor.Core</RootNamespace>
+    <!-- Shipped as H3SaveEditor.Core.dll; the project name and the H3SaveEditor.Core namespace stay as they are. -->
+    <AssemblyName>H3SaveEditor.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <EmbeddedResource Include="Data\H3SaveEditor.json" LogicalName="H3SaveEditor.Core.Data.H3SaveEditor.json" />
+    <EmbeddedResource Include="Data\H3SaveEditor_zh.names" LogicalName="H3SaveEditor.Core.Data.H3SaveEditor_zh.names" />
+  </ItemGroup>
+
+</Project>
+

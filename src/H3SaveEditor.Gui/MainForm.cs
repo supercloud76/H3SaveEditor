@@ -1,8 +1,8 @@
-﻿using H3sed.Core;
+﻿using H3SaveEditor.Core;
 using System.Collections;
 using System.Globalization;
 
-namespace H3sed.Gui;
+namespace H3SaveEditor.Gui;
 
 /// <summary>Main window: hero/town list on the left, editable tabs on the right.</summary>
 public class MainForm : Form

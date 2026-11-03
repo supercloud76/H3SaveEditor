@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/H3SaveEditor.Cli/H3SaveEditor.Cli.csproj" />
+  <Project Path="src/H3SaveEditor.Core/H3SaveEditor.Core.csproj" />
+  <Project Path="src/H3SaveEditor.Gui/H3SaveEditor.Gui.csproj" />
+</Solution>

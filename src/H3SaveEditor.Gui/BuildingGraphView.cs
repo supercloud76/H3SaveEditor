@@ -1,9 +1,9 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using H3sed.Core;
+using H3SaveEditor.Core;
 
-namespace H3sed.Gui;
+namespace H3SaveEditor.Gui;
 
 /// <summary>What a chosen building depends on, drawn as a graph rather than as indented lines: one box per
 /// building, an arrow from each box to the one that needs it, and the levels of prerequisites running top

@@ -1,5 +1,5 @@
 using System.Text;
-using H3sed.Core;
+using H3SaveEditor.Core;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -132,7 +132,7 @@ static string FindProjectRoot()
     while (dir != null)
     {
         if (Directory.Exists(Path.Combine(dir.FullName, "etc", "i18n")) ||
-            File.Exists(Path.Combine(dir.FullName, "H3sed.slnx"))) return dir.FullName;
+            File.Exists(Path.Combine(dir.FullName, "H3SaveEditor.slnx"))) return dir.FullName;
         dir = dir.Parent;
     }
     return Directory.GetCurrentDirectory();

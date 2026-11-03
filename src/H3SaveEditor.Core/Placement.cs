@@ -1,4 +1,4 @@
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>
 /// Works out where an artifact can be worn. Combination artifacts need several slots, so an

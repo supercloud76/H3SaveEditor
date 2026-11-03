@@ -2,11 +2,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H3sed.Core", "src\H3sed.Core\H3sed.Core.csproj", "{1D6B4A2E-9C3F-4F5A-8E2B-7A0C5D1E9F31}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H3SaveEditor.Core", "src\H3SaveEditor.Core\H3SaveEditor.Core.csproj", "{1D6B4A2E-9C3F-4F5A-8E2B-7A0C5D1E9F31}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H3sed.Cli", "src\H3sed.Cli\H3sed.Cli.csproj", "{2E7C5B3F-8D4A-4C6B-9F1C-6B1D7E2F0A42}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H3SaveEditor.Cli", "src\H3SaveEditor.Cli\H3SaveEditor.Cli.csproj", "{2E7C5B3F-8D4A-4C6B-9F1C-6B1D7E2F0A42}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H3sed.Gui", "src\H3sed.Gui\H3sed.Gui.csproj", "{3F8D6C4A-7E5B-4D7C-A02D-5C2E8F301B53}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H3SaveEditor.Gui", "src\H3SaveEditor.Gui\H3SaveEditor.Gui.csproj", "{3F8D6C4A-7E5B-4D7C-A02D-5C2E8F301B53}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

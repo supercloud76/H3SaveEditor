@@ -8,24 +8,24 @@
 两份文档分工：本文件讲怎么用和怎么构建；改代码要看的内部实现、测试钩子、回归清单、
 城镇建筑位号的校准过程都在 [DEVELOPMENT.md](DEVELOPMENT.md)，需求条目逐条对照在 [docs/需求与实现对照.md](docs/需求与实现对照.md)。
 
-    src/H3sed.Core        存档解析与写回、游戏数据表、导出、翻译层
-    src/H3sed.Gui         图形界面（WinForms），含 BuildingGraphView 自绘控件
-    src/H3sed.Cli         命令行程序 H3SaveEditor.cli
-    src/H3sed.Core/Data   h3data.json（游戏数据）、h3data_zh.names（数据名中文对照）
+    src/H3SaveEditor.Core        存档解析与写回、游戏数据表、导出、翻译层
+    src/H3SaveEditor.Gui         图形界面（WinForms），含 BuildingGraphView 自绘控件
+    src/H3SaveEditor.Cli         命令行程序 H3SaveEditor.cli
+    src/H3SaveEditor.Core/Data   H3SaveEditor.json（游戏数据）、H3SaveEditor_zh.names（数据名中文对照）
     etc/i18n              翻译模板 h3sed.pot 与各语言 .po
     docs                  需求对照文档、界面效果图
 
 ## 构建
 
 需要 .NET SDK 9.0.103。仓库根的 global.json 把它钉死（rollForward=disable），命令行构建走
-H3sed.sln：
+H3SaveEditor.sln：
 
-    dotnet build H3sed.sln
+    dotnet build H3SaveEditor.sln
 
-H3sed.slnx 要 SDK 9.0.200 以上才读得了，用 9.0.103 时别拿它构建。产出：
+H3SaveEditor.slnx 要 SDK 9.0.200 以上才读得了，用 9.0.103 时别拿它构建。产出：
 
-    src\H3sed.Gui\bin\Debug\net9.0-windows\H3SaveEditor.exe
-    src\H3sed.Cli\bin\Debug\net9.0-windows\H3SaveEditor.cli.exe
+    src\H3SaveEditor.Gui\bin\Debug\net9.0-windows\H3SaveEditor.exe
+    src\H3SaveEditor.Cli\bin\Debug\net9.0-windows\H3SaveEditor.cli.exe
 
 翻译文件与数据名对照会随构建复制到输出目录的 i18n\，所以改了翻译必须重新构建。
 
@@ -106,7 +106,7 @@ movement_total、spellbook、ballista、ammo、tent。改主属性时基础值�
 
 界面文案和游戏里的名字（生物、法术、技能、城镇、阵营、宝物、建筑、槽位名）分两套文件，
 改之前先确认要改的是哪一套：界面文案在 etc\i18n 的 .po 里，游戏里的名字在
-src/H3sed.Core/Data/h3data_zh.names 里，两边都不重复收录，所以 .po 里查不到宝物名是正常的。
+src/H3SaveEditor.Core/Data/H3SaveEditor_zh.names 里，两边都不重复收录，所以 .po 里查不到宝物名是正常的。
 
 界面翻译按系统语言自动选（中文系统走 zh），没有对应文件就退回英文。翻译文件按下面的
 顺序搜索，先找到的生效：
@@ -126,7 +126,7 @@ src/H3sed.Core/Data/h3data_zh.names 里，两边都不重复收录，所以 .po 
 然后编辑那个 .po 逐条填 msgstr，留空的条目自动显示英文。改 .po 之后要重新构建才生效；
 只想临时改词，可以直接改输出目录 i18n\ 里的副本，或者用 --po 挂载一个自己的文件。
 
-数据名对照是 UTF-8 纯文本，可以直接编辑：输出目录的 i18n\h3data_zh.names 或
+数据名对照是 UTF-8 纯文本，可以直接编辑：输出目录的 i18n\H3SaveEditor_zh.names 或
 H3SED_I18N 目录里的同名文件会覆盖程序内置的那份，不用重新构建。格式与实现细节见
 [DEVELOPMENT.md](DEVELOPMENT.md)。
 

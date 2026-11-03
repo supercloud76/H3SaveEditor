@@ -128,8 +128,8 @@ msgstr "描述"
 msgid "Disassemble {0}"
 msgstr "拆解 {0}"
 
-msgid "Embedded h3data.json not found"
-msgstr "未找到内嵌的 h3data.json"
+msgid "Embedded H3SaveEditor.json not found"
+msgstr "未找到内嵌的 H3SaveEditor.json"
 
 msgid "Equip from inventory"
 msgstr "从背包装备"
@@ -522,7 +522,8 @@ msgstr "未知"
 
 msgid "usage: H3SaveEditor.cli [--lang CODE] [--po FILE]"
 " {info,export,dump,langs,i18n} ..."
-msgstr "用法：H3SaveEditor.cli [--lang 语言] [--po 文件] {info,export,dump,langs,i18n} ..."
+msgstr "用法：H3SaveEditor.cli [--lang 语言] [--po 文件]"
+" {info,export,dump,langs,i18n} ..."
 
 msgid "usage: H3SaveEditor.cli i18n {extract,update}"
 msgstr "用法：H3SaveEditor.cli i18n {extract,update}"

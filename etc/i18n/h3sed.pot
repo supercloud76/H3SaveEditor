@@ -131,7 +131,7 @@ msgstr ""
 msgid "Disassemble {0}"
 msgstr ""
 
-msgid "Embedded h3data.json not found"
+msgid "Embedded H3SaveEditor.json not found"
 msgstr ""
 
 msgid "Equip from inventory"

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>
 /// Translation layer: every user-visible text goes through T()/TF() with the English source

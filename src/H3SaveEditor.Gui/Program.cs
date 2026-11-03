@@ -1,6 +1,6 @@
-﻿using H3sed.Core;
+﻿using H3SaveEditor.Core;
 
-namespace H3sed.Gui;
+namespace H3SaveEditor.Gui;
 
 static class Program
 {

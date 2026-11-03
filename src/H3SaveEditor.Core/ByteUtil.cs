@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>Byte-level helpers mirroring h3sed's util.bytoi/itoby/to_unicode.</summary>
 public static class ByteUtil

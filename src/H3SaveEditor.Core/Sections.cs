@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace H3sed.Core;
+namespace H3SaveEditor.Core;
 
 /// <summary>Byte-level parse/serialize of hero and town property sections, mirroring h3sed's per-section modules.</summary>
 public static class Sections
