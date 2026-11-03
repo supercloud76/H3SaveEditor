@@ -315,6 +315,9 @@ msgstr ""
 msgid "Save as..."
 msgstr ""
 
+msgid "Save changes to {0} before closing?"
+msgstr ""
+
 msgid "Save savegame as"
 msgstr ""
 

@@ -12,6 +12,10 @@ public class MainForm : Form
     private Hero? Current;
     private Town? CurrentTown;
     private bool Loading;
+    /// <summary>Something in the loaded save differs from the file on disk. Only the two Commit
+    /// handlers raise it (every editor path ends up in one of them) and a successful write clears it.</summary>
+    private bool Unsaved;
+    private string ClosePrompt = "";
     private int HeroSortColumn = -1;
     private bool HeroSortAscending = true;
     private string[] HeroColumnTitles = Array.Empty<string>();
@@ -353,9 +357,48 @@ public class MainForm : Form
         if (!Headless)
         {
             GeoSaveTimer.Stop();
+            if (!ConfirmClose())
+            {
+                e.Cancel = true;
+                return;
+            }
             SaveWindowGeometry("close");
         }
         base.OnFormClosing(e);
+    }
+
+    /// <summary>Refuses to throw away edits on the way out. Yes writes the same file first, No closes as
+    /// it is, Cancel or a failed write keeps the window open. Headless never opens a dialog: the prompt
+    /// text stays in ClosePrompt and the close is refused, which is what the exit test reads back.</summary>
+    private bool ConfirmClose()
+    {
+        if (!Unsaved || Sf == null) return true;
+        ClosePrompt = I18n.TF("Save changes to {0} before closing?", Path.GetFileName(FilePath));
+        if (Headless) return false;
+        var answer = MessageBox.Show(this, ClosePrompt, AppTitle,
+            MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+        return answer switch
+        {
+            DialogResult.No => true,
+            DialogResult.Yes => WriteTo(FilePath),
+            _ => false,
+        };
+    }
+
+    /// <summary>Exit guard for the headless tests: an edit has to block the close and produce a prompt,
+    /// and with nothing pending the close has to go through. Nothing is written here.</summary>
+    public string TestExitPrompt()
+    {
+        if (Sf == null) return "error: no savegame loaded";
+        ClosePrompt = "";
+        Unsaved = true;
+        bool blocked = !ConfirmClose();
+        bool prompted = ClosePrompt.Length > 0;
+        Unsaved = false;
+        bool allowed = ConfirmClose();
+        if (!blocked || !prompted || !allowed)
+            return $"error: blocked={blocked} prompted={prompted} allowed={allowed}";
+        return "ok: dirty blocks the close with a prompt, clean closes";
     }
 
     /// <summary>Title bar text. The English wording is the translation key, so the po file can
@@ -2114,6 +2157,7 @@ public class MainForm : Form
             Current.Realize();
             RefreshStats();
             MarkRow(HeroList, Current);
+            Unsaved = true;
             StatusLabel.Text = I18n.TF("Changes pending for {0}", Current);
         }
         catch (Exception e)
@@ -2127,6 +2171,7 @@ public class MainForm : Form
     {
         if (CurrentTown == null || Loading) return;
         MarkRow(TownList, CurrentTown);
+        Unsaved = true;
         StatusLabel.Text = I18n.TF("Changes pending for {0}", CurrentTown);
     }
 
@@ -2203,6 +2248,7 @@ public class MainForm : Form
         {
             var sf = new Savefile(path);
             Sf = sf; FilePath = path;
+            Unsaved = false;
             Text = AppTitle + " - " + Path.GetFileName(path);
             MapNameLabel.Text = I18n.T("Map") + ": " + sf.GetMapData("name");
             MapVersionLabel.Text = I18n.T("Game version") + ": " + sf.GetMapData("game");
@@ -2315,6 +2361,7 @@ public class MainForm : Form
             Text = AppTitle + " - " + Path.GetFileName(target);
             PopulateHeroList();
             PopulateTownList();
+            Unsaved = false;
             StatusLabel.Text = StatusLine(target) + (backup != null ? " (" + I18n.TF("backup: {0}", backup) + ")" : "");
             return true;
         }

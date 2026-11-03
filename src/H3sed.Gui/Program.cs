@@ -118,6 +118,8 @@ static class Program
                     foreach (var one in treeEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
                         foreach (var line in form.TestBuildingTree(one.Trim()).Split('\n'))
                             Diag("town-tree: " + line);
+                if (Environment.GetEnvironmentVariable("H3SED_EXIT_PROMPT") != null)
+                    Diag("exit-prompt: " + form.TestExitPrompt());
                 if (png != null)
                 {
                     // Real Show off-screen: hidden forms do not paint child controls into DrawToBitmap.

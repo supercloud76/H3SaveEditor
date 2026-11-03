@@ -312,6 +312,9 @@ msgstr "保存"
 msgid "Save as..."
 msgstr "另存为..."
 
+msgid "Save changes to {0} before closing?"
+msgstr "关闭前是否保存对 {0} 的修改？"
+
 msgid "Save savegame as"
 msgstr "存档另存为"
 

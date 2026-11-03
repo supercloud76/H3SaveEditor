@@ -69,12 +69,16 @@ unicode_escape 反转义，那样中文会变乱码。
                                 勾一个建筑写盘、只勾前置、点选节点、取因果图数据，值写成
                                 「城镇序号:建筑位号」，要跑多条就用分号隔开
     H3SED_TOWN_DUMP=1           打印当前城镇读到的建筑掩码等原始数据
+    H3SED_EXIT_PROMPT=1         退出保护：有改动时必须拦住关闭并给出提示文本，没有改动时放行
     H3SED_SHOT_TAB=N  _HERO=N  _TOWN=N  _SORT=N  _FACTION=阵营名  _SIZE=宽x高
                                 指定截图的页签、选中第几个英雄或城镇、按哪列排、只留某阵营、窗口尺寸
     H3SED_SHOT_GRAPH=路径,宽,高,横滚,纵滚
                                 把因果图单独画进一个文件，能看到拖过滚动条之后的效果
     H3SED_SETTINGS_PATH=path    换配置文件位置
     H3SED_DIAG_FILE=path        诊断信息按 UTF-8 写文件（控制台代码页会乱码）
+
+退出保护在无界面下不弹框：ConfirmClose 把提示文本留在 ClosePrompt 里并拒绝关闭，H3SED_EXIT_PROMPT
+正是读这一条，弹框本身只在真实桌面上生效。
 
 无界面环境里几点要知道：--screenshot 下按钮的 PerformClick 不会触发 Click，控件从未显示，
 测试里直接调方法；ToolStripItem 的 PerformClick 能触发，菜单测试可用；不弹 MessageBox，
