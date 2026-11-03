@@ -2727,6 +2727,11 @@ public class MainForm : Form
     }
 
 
+    /// <summary>Draw the town picture into a file at a chosen size and scroll position, so the drawing can be
+    /// looked at without showing a window.</summary>
+    public void TestRenderGraph(string path, int width, int height, int scrollX, int scrollY)
+        => BuildingGraph.TestRender(path, width, height, scrollX, scrollY);
+
     /// <summary>Hook: print the boxes and levels of the picture drawn for one building, or, with ":down",
     /// the model's dependents, or, with ":geom", whether that picture is laid out the way it should be
     /// ("townIndex:bit[:down|:geom]"). The default prints exactly what the picture is built from, so a level

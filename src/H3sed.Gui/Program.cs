@@ -98,6 +98,21 @@ static class Program
                 if (!string.IsNullOrEmpty(graphEnv))
                     foreach (var one in graphEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
                         Diag("town-graph: " + form.TestBuildingGraph(one.Trim()));
+                // H3SED_SHOT_GRAPH=path,w,h,scrollX,scrollY draws the town picture into a file of its own.
+                // A form that was never shown does not paint its children, and showing one is not allowed
+                // here, so the picture is drawn straight into the file - the only way to look at the drawing,
+                // including how it looks after a scroll bar was dragged.
+                var graphShot = Environment.GetEnvironmentVariable("H3SED_SHOT_GRAPH");
+                if (!string.IsNullOrEmpty(graphShot))
+                {
+                    var gp = graphShot.Split(',');
+                    if (gp.Length == 5 && int.TryParse(gp[1], out int gw) && int.TryParse(gp[2], out int gh)
+                        && int.TryParse(gp[3], out int gsx) && int.TryParse(gp[4], out int gsy))
+                    {
+                        form.TestRenderGraph(gp[0], gw, gh, gsx, gsy);
+                        Diag("graph-shot: " + gp[0]);
+                    }
+                }
                 var treeEnv = Environment.GetEnvironmentVariable("H3SED_TOWN_TREE");
                 if (!string.IsNullOrEmpty(treeEnv))
                     foreach (var one in treeEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))

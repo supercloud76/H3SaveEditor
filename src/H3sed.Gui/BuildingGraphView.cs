@@ -331,8 +331,15 @@ public sealed class BuildingGraphView : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        var g = e.Graphics;
-        g.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
+        DrawPicture(e.Graphics, AutoScrollPosition.X, AutoScrollPosition.Y);
+    }
+
+    /// <summary>Put the picture onto a graphics object. The scroll position is added to every coordinate by
+    /// hand. Boxes and lines are GDI+, which would follow a Graphics transform, but the words are drawn with
+    /// GDI, which does not: with a transform the boxes moved when the picture was scrolled and the words
+    /// stayed where they were.</summary>
+    private void DrawPicture(Graphics g, int dx, int dy)
+    {
         if (Items.Count == 0)
         {
             var area = new Rectangle(S(12), S(10), Math.Max(S(60), ClientSize.Width - S(24)), S(80));
@@ -340,10 +347,11 @@ public sealed class BuildingGraphView : Panel
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             return;
         }
-        foreach (var path in ArrowPaths) Arrow(g, path);
+        foreach (var path in ArrowPaths) Arrow(g, path, dx, dy);
         foreach (var n in Items)
         {
-            if (!Boxes.TryGetValue(n.Bit, out var r)) continue;
+            if (!Boxes.TryGetValue(n.Bit, out var box)) continue;
+            var r = new Rectangle(box.X + dx, box.Y + dy, box.Width, box.Height);
             g.FillRectangle(Brushes.White, r);
             using var edge = new Pen(n.Picked ? PickColour : n.Built ? BuiltColour : OffColour,
                 n.Picked ? Math.Max(2, S(2)) : 1);
@@ -355,15 +363,32 @@ public sealed class BuildingGraphView : Panel
         }
     }
 
-    /// <summary>An arrow made of the lines PlaceBoxes worked out, with its point at the top of the box that
-    /// needs the building at the other end.</summary>
-    private void Arrow(Graphics g, List<Point> path)
+    /// <summary>Draw the picture into a file of its own at a chosen size and scroll position, which is how a
+    /// test looks at the drawing: a control inside a form that was never shown does not paint itself, and
+    /// this is also the only way to see the picture as it looks after a bar was dragged.</summary>
+    public void TestRender(string path, int width, int height, int scrollX, int scrollY)
+    {
+        using var bmp = new Bitmap(Math.Max(1, width), Math.Max(1, height));
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(BackColor);
+            DrawPicture(g, -scrollX, -scrollY);
+        }
+        bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+    }
+
+    /// <summary>An arrow made of the lines PlaceBoxes worked out, moved to where the picture is scrolled to,
+    /// with its point at the top of the box that needs the building at the other end.</summary>
+    private void Arrow(Graphics g, List<Point> path, int dx, int dy)
     {
         if (path.Count < 2) return;
         // Points repeat where an arrow goes straight down through its slots; drawing those would add nothing.
         var kept = new List<Point>();
         foreach (var p in path)
-            if (kept.Count == 0 || kept[kept.Count - 1] != p) kept.Add(p);
+        {
+            var moved = new Point(p.X + dx, p.Y + dy);
+            if (kept.Count == 0 || kept[kept.Count - 1] != moved) kept.Add(moved);
+        }
         if (kept.Count < 2) return;
         using var pen = new Pen(LineColour, Math.Max(1, S(1)));
         var points = kept.ToArray();
@@ -381,6 +406,7 @@ public sealed class BuildingGraphView : Panel
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
+        // The picture is placed in content coordinates, so the click has to be moved the same way.
         var p = new Point(e.X - AutoScrollPosition.X, e.Y - AutoScrollPosition.Y);
         foreach (var n in Items)
             if (Boxes.TryGetValue(n.Bit, out var r) && r.Contains(p))
