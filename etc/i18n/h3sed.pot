@@ -203,6 +203,10 @@ msgstr ""
 msgid "Left hand"
 msgstr ""
 
+msgid "Legend: a box with a solid dark border is already built; a box with a"
+" dashed grey border is not built yet."
+msgstr ""
+
 msgid "Level"
 msgstr ""
 
@@ -449,6 +453,9 @@ msgstr ""
 msgid "backup: {0}"
 msgstr ""
 
+msgid "built"
+msgstr ""
+
 msgid "by {0}"
 msgstr ""
 
@@ -504,6 +511,9 @@ msgid "need {0} free"
 msgstr ""
 
 msgid "neutral"
+msgstr ""
+
+msgid "not built"
 msgstr ""
 
 msgid "print information on savegame(s)"

@@ -200,6 +200,10 @@ msgstr "知识力"
 msgid "Left hand"
 msgstr "左手"
 
+msgid "Legend: a box with a solid dark border is already built; a box with a"
+" dashed grey border is not built yet."
+msgstr "图例：深色实线边框的方框表示已经建成；灰色虚线边框的方框表示还没有建造。"
+
 msgid "Level"
 msgstr "等级"
 
@@ -447,6 +451,9 @@ msgstr "军队槽"
 msgid "backup: {0}"
 msgstr "备份：{0}"
 
+msgid "built"
+msgstr "已建"
+
 msgid "by {0}"
 msgstr "被 {0} 占用"
 
@@ -503,6 +510,9 @@ msgstr "需要 {0} 个空槽"
 
 msgid "neutral"
 msgstr "中立"
+
+msgid "not built"
+msgstr "未建"
 
 msgid "print information on savegame(s)"
 msgstr "显示存档信息"

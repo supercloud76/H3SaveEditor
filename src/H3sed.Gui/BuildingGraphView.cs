@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using H3sed.Core;
 
 namespace H3sed.Gui;
 
@@ -9,8 +10,10 @@ namespace H3sed.Gui;
 /// down, so the box that was picked sits at the bottom of its own picture and everything above it has to
 /// exist first. Nothing past the picked building is drawn. Each level is a row of boxes of its own and the
 /// whole row is centered in the panel. An arrow that has to pass several levels runs through a narrow blank
-/// slot kept free in every row it crosses, and the horizontal part of an arrow gets a line of its own in the
-/// gap between two rows, so arrows never lie on top of each other and never cut through a box. When the
+/// slot kept free in every row it crosses. An arrow takes the route with the fewest turns it can: straight
+/// down out of one box, one sideways run in the gap above the box that needs it, and straight down into
+/// that box, and only where that straight part would have to cross a box is it stepped sideways instead.
+/// Several arrows may well lie on top of one another, which is what keeps the drawing quiet. When the
 /// picture is wider than the panel it scrolls sideways. Every measure comes from the screen DPI.</summary>
 public sealed class BuildingGraphView : Panel
 {
@@ -41,6 +44,11 @@ public sealed class BuildingGraphView : Panel
     }
 
     private static int S(int designPx) => (int)Math.Round(designPx * DpiRatio);
+
+    /// <summary>The word put in a box next to the building name, saying whether that building is standing
+    /// in the save yet. The line style says the same thing, but a word is easier to take in than having
+    /// to work out what a line meant.</summary>
+    private static string Marker(bool built) => built ? I18n.T("built") : I18n.T("not built");
 
     private List<Node> Items = new();
     private List<(int From, int To)> Edges = new();
@@ -214,8 +222,12 @@ public sealed class BuildingGraphView : Panel
                 var face = n.Picked ? BoldFace ?? Font : Font;
                 var size = TextRenderer.MeasureText(n.Name, face, new Size(0, 0),
                     TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                wide[id] = Math.Max(S(48), size.Width + 2 * pad);
-                tall[id] = Math.Max(S(24), size.Height + 2 * pad);
+                // Room for the word about whether it is built as well: the box is wide enough for the
+                // name and the word side by side, so neither is cut off.
+                var mark = TextRenderer.MeasureText(Marker(n.Built), Font, new Size(0, 0),
+                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                wide[id] = Math.Max(S(48), size.Width + mark.Width + S(16) + 2 * pad);
+                tall[id] = Math.Max(S(24), Math.Max(size.Height, mark.Height) + 2 * pad);
             }
 
         int RowWidth(int level)
@@ -231,21 +243,9 @@ public sealed class BuildingGraphView : Panel
             return height;
         }
 
-        // Step four: count how many horizontal lines the gap above a row has to carry, and make that gap tall
-        // enough that every one of them gets a line of its own. That is what stops arrows overlapping.
-        var crossings = new Dictionary<int, int>();
-        foreach (var e in routes)
-        {
-            if (e.Slots.Length == 0) continue;
-            for (int level = e.FromLevel + 1; level <= e.FromLevel + e.Slots.Length; level++)
-                crossings[level] = crossings.TryGetValue(level, out int count) ? count + 1 : 1;
-        }
-
-        int GapHeight(int level)
-        {
-            int lines = crossings.TryGetValue(level, out int count) ? count : 0;
-            return lines <= 0 ? S(24) : S(12) + lines * S(9);
-        }
+        // Step four: the height of the empty band between two rows. It only ever carries sideways runs that
+        // are allowed to lie on one another, so one height fits every band.
+        int GapHeight(int level) => S(28);
 
         // Step five: the picture is as wide as the widest row plus its margins, or as wide as the panel when
         // the panel is wider. Each row is then slid so that the boxes in it sit in the middle of that width,
@@ -293,30 +293,51 @@ public sealed class BuildingGraphView : Panel
             top += height;
         }
 
-        // Step six: draw each arrow as down, then across in the gap, then down again for every level it
-        // passes, ending with the point touching the top of the box that needs it. Inside one gap the arrows
-        // are numbered in turn, so each one keeps to its own line.
-        var nextLine = new Dictionary<int, int>();
+        // Whether a straight line down at one x between two heights stays clear of every box. Touching a
+        // top or a bottom edge is not crossing, so the box a line starts from and the one it ends at are
+        // never counted against it.
+        bool StraightDown(int x, int top, int bottom)
+        {
+            var a = new Point(x, top);
+            var b = new Point(x, bottom);
+            foreach (var r in Boxes.Values)
+                if (ThroughBox(a, b, r)) return false;
+            return true;
+        }
+
+        // Step six: the fewest turns there can be. Straight down out of the box, one sideways run in the empty
+        // band above the box that needs it, then straight down into that box. That straight part is only
+        // taken when it does not cross another box; where it would, the line is stepped sideways through
+        // the blank slots kept free in the rows it passes instead. Every arrow uses the middle of a band,
+        // so lines that end up together simply coincide.
         foreach (var e in routes)
         {
             var path = new List<Point>();
-            if (e.Slots.Length > 0 && Boxes.TryGetValue(e.From, out var from))
+            if (e.Slots.Length > 0 && Boxes.TryGetValue(e.From, out var from) && Boxes.TryGetValue(e.To, out var to))
             {
-                int runX = from.X + from.Width / 2;
-                path.Add(new Point(runX, from.Bottom));
-                for (int i = 0; i < e.Slots.Length; i++)
+                int startX = from.X + from.Width / 2, endX = to.X + to.Width / 2;
+                int lastLevel = e.FromLevel + e.Slots.Length;
+                int bandY = topOfRow[lastLevel] - GapHeight(lastLevel) / 2;
+                path.Add(new Point(startX, from.Bottom));
+                if (StraightDown(startX, from.Bottom, bandY))
                 {
-                    int level = e.FromLevel + 1 + i;
-                    int lines = crossings.TryGetValue(level, out int count) ? Math.Max(1, count) : 1;
-                    int index = nextLine.TryGetValue(level, out int used) ? Math.Min(used, lines - 1) : 0;
-                    nextLine[level] = index + 1;
-                    int y = topOfRow[level] - GapHeight(level) + S(12) + index * S(9);
-                    int targetX = middle[e.Slots[i]];
-                    path.Add(new Point(runX, y));
-                    path.Add(new Point(targetX, y));
-                    runX = targetX;
+                    path.Add(new Point(startX, bandY));
+                    path.Add(new Point(endX, bandY));
                 }
-                if (Boxes.TryGetValue(e.To, out var to)) path.Add(new Point(runX, to.Top));
+                else
+                {
+                    int runX = startX;
+                    for (int i = 0; i < e.Slots.Length; i++)
+                    {
+                        int level = e.FromLevel + 1 + i;
+                        int y = topOfRow[level] - GapHeight(level) / 2;
+                        int slotX = middle[e.Slots[i]];
+                        path.Add(new Point(runX, y));
+                        path.Add(new Point(slotX, y));
+                        runX = slotX;
+                    }
+                }
+                path.Add(new Point(endX, to.Top));
             }
             ArrowPaths.Add(path);
         }
@@ -360,6 +381,10 @@ public sealed class BuildingGraphView : Panel
             TextRenderer.DrawText(g, n.Name, n.Picked ? BoldFace ?? Font : Font, r,
                 n.Built || n.Picked ? SystemColors.WindowText : OffColour,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            // The word about built or not built sits on the right of the box, in the colour of its
+            // border, so the two agree about what they are saying.
+            TextRenderer.DrawText(g, Marker(n.Built), Font, r, n.Built ? BuiltColour : OffColour,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -417,9 +442,9 @@ public sealed class BuildingGraphView : Panel
     }
 
     /// <summary>Say whether the layout just worked out is the one the picture is meant to show: boxes apart
-    /// from each other, no two arrow lines at the same height, no arrow running through a box, and every row
-    /// centered in the picture. A test reads this instead of looking at the screen. "ok" means none of it was
-    /// wrong.</summary>
+    /// from each other, no arrow running through a box, and every row centered in the picture. How many turns
+    /// all the arrows take together is reported too, since few turns is what the routing is for. A test
+    /// reads this instead of looking at the screen. "ok" means none of it was wrong.</summary>
     public string TestGeometry()
     {
         var faults = new List<string>();
@@ -428,22 +453,26 @@ public sealed class BuildingGraphView : Panel
             for (int k = i + 1; k < placed.Count; k++)
                 if (placed[i].IntersectsWith(placed[k])) faults.Add("boxes_overlap");
 
-        var used = new Dictionary<int, int>();
-        foreach (var path in ArrowPaths)
+        // Lying on one another is allowed now, so the same height twice is not a fault. What is counted
+        // instead is how often the arrows have to turn: that is the thing the routing is meant to keep low.
+        int turns = 0;
+        foreach (var drawn in ArrowPaths)
+        {
+            var path = new List<Point>();
+            foreach (var p in drawn)
+                if (path.Count == 0 || path[path.Count - 1] != p) path.Add(p);
             for (int i = 0; i + 1 < path.Count; i++)
-            {
-                var a = path[i];
-                var b = path[i + 1];
-                if (a.Y == b.Y && a.X != b.X && !used.TryAdd(a.Y, 1)) faults.Add("arrows_share_a_line");
                 foreach (var r in placed)
-                    if (ThroughBox(a, b, r)) { faults.Add("arrow_through_a_box"); break; }
-            }
+                    if (ThroughBox(path[i], path[i + 1], r)) { faults.Add("arrow_through_a_box"); break; }
+            for (int i = 1; i + 1 < path.Count; i++)
+                if ((path[i - 1].X == path[i].X) != (path[i].X == path[i + 1].X)) turns++;
+        }
 
         foreach (var row in placed.GroupBy(r => r.Y))
             if (Math.Abs(row.Min(r => r.X) - (CanvasWidth - row.Max(r => r.Right))) > 1) faults.Add("row_not_centred");
 
         return faults.Count == 0
-            ? "ok boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " width=" + CanvasWidth
+            ? "ok boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " turns=" + turns + " width=" + CanvasWidth
             : string.Join(" ", faults.Distinct()) + " boxes=" + placed.Count;
     }
 

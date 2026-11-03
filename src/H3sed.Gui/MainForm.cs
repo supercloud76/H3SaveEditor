@@ -721,8 +721,9 @@ public class MainForm : Form
         TownTabs.TabPages.Add(gar);
 
         var bld = new TabPage(I18n.T("Buildings")) { Padding = new Padding(S(10)) };
-        var bldGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
+        var bldGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
         foreach (float w in new[] { 58f, 42f }) bldGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, w));
+        bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -734,18 +735,29 @@ public class MainForm : Form
         var graphTitle = new Label { Text = I18n.T("Cause chain of the selected building"), AutoSize = true, Font = new Font(BuildingGraph.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
         bldGrid.Controls.Add(treeTitle, 0, 1);
         bldGrid.Controls.Add(graphTitle, 1, 1);
+        // What the two line styles of the picture mean, written under the picture that uses them.
+        // The box also carries the same words, but a reader who only glances at the picture gets the
+        // answer without working out what a line was meant to say.
+        var bldLegend = new Label
+        {
+            Text = I18n.T("Legend: a box with a solid dark border is already built; a box with a dashed grey border is not built yet."),
+            AutoSize = true,
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(S(2), S(0), S(2), S(4))
+        };
+        bldGrid.Controls.Add(bldLegend, 1, 2);
         // A tree rather than three lists: one town's whole build order then reads top to bottom, with every
         // building under the one that has to come first. The names are long ("灯塔 （地图未开放）"), so the
         // tree gets the wider of the two columns.
         BuildingTree.Dock = DockStyle.Fill;
         BuildingTree.AfterCheck += OnBuildingNodeCheck;
         BuildingTree.AfterSelect += (_, _) => ShowBuildingGraph();
-        bldGrid.Controls.Add(BuildingTree, 0, 2);
+        bldGrid.Controls.Add(BuildingTree, 0, 3);
         BuildingGraph.Dock = DockStyle.Fill;
         // Clicking a box in the picture moves the tree to the same building; both panels then talk about
         // the one the user pointed at.
         BuildingGraph.NodeClicked += SelectBuilding;
-        bldGrid.Controls.Add(BuildingGraph, 1, 2);
+        bldGrid.Controls.Add(BuildingGraph, 1, 3);
         bld.Controls.Add(bldGrid);
         TownTabs.TabPages.Add(bld);
     }
