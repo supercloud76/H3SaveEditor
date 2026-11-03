@@ -40,7 +40,7 @@ switch (command)
         break;
     case "-v":
     case "--version":
-        Console.WriteLine(I18n.T("h3sed-cs 1.0 (.NET port of h3sed 4.0)"));
+        Console.WriteLine(I18n.T("H3SaveEditor.cli 1.0 (.NET port of h3sed 4.0)"));
         break;
     default: PrintUsage(); break;
 }
@@ -48,9 +48,9 @@ return 0;
 
 static void PrintUsage()
 {
-    Console.WriteLine(I18n.T("h3sed-cs - Heroes3 Savegame Editor (.NET port)."));
+    Console.WriteLine(I18n.T("H3SaveEditor.cli - Heroes3 Savegame Editor (.NET port)."));
     Console.WriteLine();
-    Console.WriteLine(I18n.T("usage: h3sed-cs [--lang CODE] [--po FILE] {info,export,dump,langs,i18n} ..."));
+    Console.WriteLine(I18n.T("usage: H3SaveEditor.cli [--lang CODE] [--po FILE] {info,export,dump,langs,i18n} ..."));
     Console.WriteLine();
     Console.WriteLine("  info SAVEGAME...                 " + I18n.T("print information on savegame(s)"));
     Console.WriteLine("  export SAVEGAME... [-f fmt]      " + I18n.T("export heroes as csv, html, json or yaml (default yaml)"));
@@ -120,7 +120,7 @@ static void RunI18n(string[] tail)
             break;
         }
         default:
-            Console.WriteLine(I18n.T("usage: h3sed-cs i18n {extract,update}"));
+            Console.WriteLine(I18n.T("usage: H3SaveEditor.cli i18n {extract,update}"));
             break;
     }
 }
@@ -294,7 +294,7 @@ static void RunSet(string[] tail)
     }
     if (fields.Count == 0)
     {
-        Console.Error.WriteLine(I18n.T("usage: h3sed-cs set SAVEGAME -h HERO -f FIELD=VALUE [-o FILE]"));
+        Console.Error.WriteLine(I18n.T("usage: H3SaveEditor.cli set SAVEGAME -h HERO -f FIELD=VALUE [-o FILE]"));
         Console.Error.WriteLine(I18n.TF("fields: {0}", string.Join(", ", HeroStats.FieldNames)));
         return;
     }

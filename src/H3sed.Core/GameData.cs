@@ -259,7 +259,7 @@ public static class GameData
     {
         if (_versions != null) return _versions;
         var asm = typeof(GameData).Assembly;
-        using var stream = asm.GetManifestResourceStream("H3sed.Core.Data.h3data.json")
+        using var stream = asm.GetManifestResourceStream("H3SaveEditor.Core.Data.h3data.json")
             ?? throw new InvalidOperationException(I18n.T("Embedded h3data.json not found"));
         using var doc = JsonDocument.Parse(stream);
         var root = doc.RootElement;

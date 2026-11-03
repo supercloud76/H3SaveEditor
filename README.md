@@ -3,12 +3,14 @@
 《英雄无敌3》存档编辑器 h3sed 的 C# (.NET) 移植，只做 Windows 版。解析与写回跟 Python 原版
 逐字段、逐字节一致；界面用 WinForms，控件尺寸一律按显示器 DPI 相对计算。
 
+发行出来的可执行文件叫 H3SaveEditor.exe（图形界面）和 H3SaveEditor.cli.exe（命令行）。
+
 两份文档分工：本文件讲怎么用和怎么构建；改代码要看的内部实现、测试钩子、回归清单、
 城镇建筑位号的校准过程都在 [DEVELOPMENT.md](DEVELOPMENT.md)，需求条目逐条对照在 [docs/需求与实现对照.md](docs/需求与实现对照.md)。
 
     src/H3sed.Core        存档解析与写回、游戏数据表、导出、翻译层
     src/H3sed.Gui         图形界面（WinForms），含 BuildingGraphView 自绘控件
-    src/H3sed.Cli         命令行工具 h3sed-cs
+    src/H3sed.Cli         命令行程序 H3SaveEditor.cli
     src/H3sed.Core/Data   h3data.json（游戏数据）、h3data_zh.names（数据名中文对照）
     etc/i18n              翻译模板 h3sed.pot 与各语言 .po
     docs                  需求对照文档、界面效果图
@@ -23,7 +25,7 @@ H3sed.sln：
 H3sed.slnx 要 SDK 9.0.200 以上才读得了，用 9.0.103 时别拿它构建。产出：
 
     src\H3sed.Gui\bin\Debug\net9.0-windows\H3SaveEditor.exe
-    src\H3sed.Cli\bin\Debug\net9.0-windows\H3sed.Cli.exe
+    src\H3sed.Cli\bin\Debug\net9.0-windows\H3SaveEditor.cli.exe
 
 翻译文件与数据名对照会随构建复制到输出目录的 i18n\，所以改了翻译必须重新构建。
 
@@ -83,15 +85,15 @@ H3sed.slnx 要 SDK 9.0.200 以上才读得了，用 9.0.103 时别拿它构建�
 
 ## 命令行
 
-    h3sed-cs info SAVEGAME...                         显示存档信息
-    h3sed-cs export SAVEGAME... [-f fmt] [-s TEXT] [-o FILE]
+    H3SaveEditor.cli info SAVEGAME...                         显示存档信息
+    H3SaveEditor.cli export SAVEGAME... [-f fmt] [-s TEXT] [-o FILE]
                                                     导出英雄数据，fmt 取 csv、html、json、yaml，
                                                     默认 yaml；-s 按条件筛英雄，写法像 skill=Luck
-    h3sed-cs set SAVEGAME -h HERO -f F=V [-s TEXT]   改数值并写回，例如 attack=25（原版没有的补充命令）
-    h3sed-cs dump SAVEGAME... [-o FILE]              导出整份存档的确定性 JSON，用来跟 Python 版比对
-    h3sed-cs langs                                    列出可用语言和已挂载的翻译文件
-    h3sed-cs i18n extract [-o FILE]                   从源码生成翻译模板
-    h3sed-cs i18n update [FILE...]                    把新文案并入 .po，保留已有译文
+    H3SaveEditor.cli set SAVEGAME -h HERO -f F=V [-s TEXT]   改数值并写回，例如 attack=25（原版没有的补充命令）
+    H3SaveEditor.cli dump SAVEGAME... [-o FILE]              导出整份存档的确定性 JSON，用来跟 Python 版比对
+    H3SaveEditor.cli langs                                    列出可用语言和已挂载的翻译文件
+    H3SaveEditor.cli i18n extract [-o FILE]                   从源码生成翻译模板
+    H3SaveEditor.cli i18n update [FILE...]                    把新文案并入 .po，保留已有译文
 
     --lang CODE       界面语言（en、zh）
     --po FILE         额外挂载一个翻译文件（.po 或 .mo），同语言后挂载的条目覆盖先前的
@@ -117,9 +119,9 @@ src/H3sed.Core/Data/h3data_zh.names 里，两边都不重复收录，所以 .po 
 语言代码取自文件名，形如 h3sed.zh-cn.po（文件头写 Language: zh-cn），支持 .po 和 .mo。
 新增一门语言：
 
-    h3sed-cs i18n extract
+    H3SaveEditor.cli i18n extract
     copy etc\i18n\h3sed.pot etc\i18n\h3sed.de.po
-    h3sed-cs i18n update etc\i18n\h3sed.de.po
+    H3SaveEditor.cli i18n update etc\i18n\h3sed.de.po
 
 然后编辑那个 .po 逐条填 msgstr，留空的条目自动显示英文。改 .po 之后要重新构建才生效；
 只想临时改词，可以直接改输出目录 i18n\ 里的副本，或者用 --po 挂载一个自己的文件。

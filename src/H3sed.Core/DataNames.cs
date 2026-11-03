@@ -14,7 +14,7 @@ public static class DataNames
     private static Dictionary<string, string>? _display;                       // english -> text
     private static Dictionary<string, Dictionary<string, string>>? _catDisplay; // category -> english -> text
     private static Dictionary<string, Dictionary<string, string>>? _reverse;   // category -> text -> english
-    private const string ResourceName = "H3sed.Core.Data.h3data_zh.names";
+    private const string ResourceName = "H3SaveEditor.Core.Data.h3data_zh.names";
 
     /// <summary>True when the current UI language uses this overlay.</summary>
     public static bool Active => I18n.Language.StartsWith("zh", StringComparison.OrdinalIgnoreCase);

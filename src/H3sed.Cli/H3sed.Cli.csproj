@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- The shipped command line program is H3SaveEditor.cli; the project name and namespace stay H3sed.Cli. -->
+    <AssemblyName>H3SaveEditor.cli</AssemblyName>
     <TargetFramework>net9.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
