@@ -1,0 +1,106 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace H3sed.Gui;
+
+/// <summary>The town's buildings drawn the way the building trees in the rule book look: a building this
+/// map offers gets a checkbox, a building it does not offer is plain grey text, and neither case is
+/// spelled out in words - the tree itself shows which building needs which. Only the label is drawn here
+/// (OwnerDrawText); the system paints the tree lines, the +/- marks and the boxes, so the box size and
+/// the spacing follow the window's DPI on their own. Tag carries the building bit and StateImageIndex the
+/// kind of row, which keeps both trees readable by the same code.</summary>
+public sealed class BuildingClassicView : TreeView
+{
+    /// <summary>Row kinds: no box at all, an empty box, a ticked box.</summary>
+    public const int NoBox = -1, BoxOff = 0, BoxOn = 1;
+
+    private static readonly Color OffColour = Color.FromArgb(130, 130, 130);
+    private static readonly Color AvailColour = Color.FromArgb(140, 0, 0);
+    private Font? BoldFace;
+
+    /// <summary>A row that owns a box was clicked: the building bit and the state the box should move to.
+    /// Rows without a box can only be selected.</summary>
+    public event Action<int, bool>? BoxToggled;
+
+    public BuildingClassicView()
+    {
+        DrawMode = TreeViewDrawMode.OwnerDrawText;
+        HideSelection = false;
+    }
+
+    public static bool HasBox(TreeNode node) => node.StateImageIndex != NoBox;
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ItemHeight = Math.Max(16, (int)Math.Round(22f * DeviceDpi / 96f));
+        BoldFace ??= new Font(Font, FontStyle.Bold);
+        StateImageList = BoxStrip();
+    }
+
+    protected override void OnFontChanged(EventArgs e)
+    {
+        base.OnFontChanged(e);
+        BoldFace?.Dispose();
+        BoldFace = new Font(Font, FontStyle.Bold);
+        // A DPI change arrives as a font change, and the boxes have to be redrawn at the new size.
+        if (IsHandleCreated) StateImageList = BoxStrip();
+    }
+
+    /// <summary>An empty box and a ticked one, both at the size this screen asks for.</summary>
+    private ImageList BoxStrip()
+    {
+        int side = Math.Max(12, (int)Math.Round(15f * DeviceDpi / 96f));
+        var strip = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(side, side) };
+        for (int on = 0; on <= 1; on++)
+        {
+            using var bmp = new Bitmap(side, side);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                DrawBox(g, new Rectangle(0, 0, side, side), on == 1);
+            }
+            strip.Images.Add(bmp);
+        }
+        return strip;
+    }
+
+    protected override void OnDrawNode(DrawTreeNodeEventArgs e)
+    {
+        var g = e.Graphics;
+        var b = e.Bounds;
+        bool on = e.Node.StateImageIndex == BoxOn;
+        bool chosen = e.Node == SelectedNode;
+        if (chosen)
+            g.FillRectangle(SystemBrushes.Highlight, b.X, b.Y, Math.Max(1, b.Width), b.Height);
+        Color fore = chosen ? SystemColors.HighlightText
+                   : on ? SystemColors.WindowText : e.Node.StateImageIndex == BoxOff ? AvailColour : OffColour;
+        TextRenderer.DrawText(g, e.Node.Text, on ? BoldFace ?? Font : Font, b, fore,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+    }
+
+    private static void DrawBox(Graphics g, Rectangle r, bool on)
+    {
+        g.FillRectangle(Brushes.White, r);
+        using (var edge = new Pen(Color.FromArgb(110, 110, 110), Math.Max(1, r.Width / 15)))
+            g.DrawRectangle(edge, r.X, r.Y, r.Width - 1, r.Height - 1);
+        if (!on) return;
+        int w = r.Width;
+        using var mark = new Pen(Color.FromArgb(20, 20, 20), Math.Max(1, w / 9))
+        { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        g.DrawLines(mark, new[]
+        {
+            new Point(r.X + w * 22 / 100, r.Y + w * 52 / 100),
+            new Point(r.X + w * 42 / 100, r.Y + w * 72 / 100),
+            new Point(r.X + w * 80 / 100, r.Y + w * 24 / 100),
+        });
+    }
+
+    protected override void OnNodeMouseClick(TreeNodeMouseClickEventArgs e)
+    {
+        base.OnNodeMouseClick(e);
+        if (e.Node?.Tag is not int bit || !HasBox(e.Node)) return;
+        BoxToggled?.Invoke(bit, e.Node.StateImageIndex != BoxOn);
+    }
+}

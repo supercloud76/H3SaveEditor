@@ -308,6 +308,9 @@ msgstr "右手"
 msgid "Round army count to"
 msgstr "军队数量取整到"
 
+msgid "Rule book style"
+msgstr "规则书样式"
+
 msgid "Save"
 msgstr "保存"
 

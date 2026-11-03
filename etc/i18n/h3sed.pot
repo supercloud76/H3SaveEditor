@@ -311,6 +311,9 @@ msgstr ""
 msgid "Round army count to"
 msgstr ""
 
+msgid "Rule book style"
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
@@ -553,6 +556,9 @@ msgid "{0} (combination artifact)"
 msgstr ""
 
 msgid "{0} Player"
+msgstr ""
+
+msgid "{0} was replaced by {1}. Clear that one first."
 msgstr ""
 
 msgid "{0} | version {1} | {2} heroes, {3} towns | saved {4}, {5}"

@@ -111,6 +111,14 @@ public class MainForm : Form
     private readonly TreeView BuildingGraph = new() { HideSelection = false, ShowLines = true };
     private int BuildingGraphBit = -1;
     private Town? BuildingGraphTown;
+    // The same forest drawn the rule-book way: rows for buildings this map does not offer carry no box at
+    // all. The check box in the tab header picks which of the two drawings the user sees, so both can be
+    // compared on the same town without restarting anything.
+    private readonly BuildingClassicView BuildingTreeClassic = new();
+    private readonly Dictionary<int, TreeNode> BuildingClassicNodes = new();
+    private readonly CheckBox BuildingStyleClassic = new() { AutoSize = true };
+    private TreeView ActiveBuildingTree() => BuildingStyleClassic.Checked ? BuildingTreeClassic : BuildingTree;
+    private Dictionary<int, TreeNode> ActiveBuildingNodes() => BuildingStyleClassic.Checked ? BuildingClassicNodes : BuildingNodes;
 
     // town profile tab
     private readonly TextBox TownName = new(), TownFaction = new(), TownType = new(), TownLocation = new(), TownGarrison = new(), TownVisiting = new();
@@ -726,9 +734,17 @@ public class MainForm : Form
         BuildingNote.Dock = DockStyle.Fill;
         bldGrid.Controls.Add(BuildingNote, 0, 0);
         bldGrid.SetColumnSpan(BuildingNote, 2);
+        var treeHead = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        treeHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        treeHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var treeTitle = new Label { Text = I18n.T("Buildings of this town"), AutoSize = true, Font = new Font(BuildingTree.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
+        BuildingStyleClassic.Text = I18n.T("Rule book style");
+        BuildingStyleClassic.Margin = new Padding(S(12), S(6), S(2), S(2));
+        BuildingStyleClassic.CheckedChanged += (_, _) => ShowBuildingStyle();
+        treeHead.Controls.Add(treeTitle, 0, 0);
+        treeHead.Controls.Add(BuildingStyleClassic, 1, 0);
         var graphTitle = new Label { Text = I18n.T("Cause chain of the selected building"), AutoSize = true, Font = new Font(BuildingGraph.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
-        bldGrid.Controls.Add(treeTitle, 0, 1);
+        bldGrid.Controls.Add(treeHead, 0, 1);
         bldGrid.Controls.Add(graphTitle, 1, 1);
         // A tree rather than three lists: one town's whole build order then reads top to bottom, with every
         // building under the one that has to come first. The names are long ("灯塔 （地图未开放）"), so the
@@ -737,18 +753,41 @@ public class MainForm : Form
         BuildingTree.AfterCheck += OnBuildingNodeCheck;
         BuildingTree.AfterSelect += (_, _) => ShowBuildingGraph();
         bldGrid.Controls.Add(BuildingTree, 0, 2);
+        BuildingTreeClassic.Dock = DockStyle.Fill;
+        BuildingTreeClassic.Visible = false;
+        BuildingTreeClassic.BoxToggled += (bit, on) => ApplyBuildingToggle(bit, on);
+        BuildingTreeClassic.AfterSelect += (_, _) => ShowBuildingGraph();
+        bldGrid.Controls.Add(BuildingTreeClassic, 0, 2);
+        ShowBuildingStyle();
         BuildingGraph.Dock = DockStyle.Fill;
         bldGrid.Controls.Add(BuildingGraph, 1, 2);
         bld.Controls.Add(bldGrid);
         TownTabs.TabPages.Add(bld);
     }
 
-    /// <summary>A box in the tree was clicked: build that building and whatever it still lacks, or
-    /// demolish it and everything that was built on top of it.</summary>
+    /// <summary>Show one of the two drawings of the building tree and put the highlight back where the
+    /// user left it, so switching styles does not lose the building being looked at.</summary>
+    private void ShowBuildingStyle()
+    {
+        BuildingTreeClassic.Visible = BuildingStyleClassic.Checked;
+        BuildingTree.Visible = !BuildingStyleClassic.Checked;
+        if (BuildingGraphBit >= 0 && ActiveBuildingNodes().TryGetValue(BuildingGraphBit, out var keep))
+            ActiveBuildingTree().SelectedNode = keep;
+        ShowBuildingGraph();
+    }
+
+    /// <summary>A box in the plain tree was clicked.</summary>
     private void OnBuildingNodeCheck(object? sender, TreeViewEventArgs e)
     {
-        if (TreeSync || Loading || CurrentTown == null || CurrentTown.BuildingsOff < 0) return;
-        if (e.Node?.Tag is not int bit) return;
+        if (TreeSync || Loading || e.Node?.Tag is not int bit) return;
+        ApplyBuildingToggle(bit, e.Node.Checked);
+    }
+
+    /// <summary>The one place that writes a building to the save, reached from either tree: build that
+    /// building and whatever it still lacks, or demolish it and everything built on top of it.</summary>
+    private void ApplyBuildingToggle(int bit, bool ticked)
+    {
+        if (Loading || CurrentTown == null || CurrentTown.BuildingsOff < 0) return;
         // Clicking a node also means "this is the building I am looking at", and the tree is rebuilt
         // right below, which loses the selection. The bit number is remembered so the cause-chain panel
         // follows the click instead of falling back to the hint text.
@@ -756,7 +795,6 @@ public class MainForm : Form
         int race = CurrentTown.Profile.Type ?? -1;
         var tb = GameData.TownBuildings;
         var note = new List<string>();
-        bool ticked = e.Node.Checked;
         if (ticked)
         {
             // The game refuses to build a Capitol under no Castle or a Silo under no Marketplace, so
@@ -809,7 +847,7 @@ public class MainForm : Form
         bool fresh = !ReferenceEquals(BuildingTreeTown, town);
         var expanded = new HashSet<int>();
         if (fresh) { BuildingTreeTown = town; BuildingGraphBit = -1; }
-        else foreach (var (bit, node) in BuildingNodes) if (node.IsExpanded) expanded.Add(bit);
+        else foreach (var (bit, node) in ActiveBuildingNodes()) if (node.IsExpanded) expanded.Add(bit);
 
         var (standard, special, dwell) = BuildingBitsOf(town);
         var all = standard.Concat(special).Concat(dwell).Distinct().ToList();
@@ -819,26 +857,32 @@ public class MainForm : Form
         TreeSync = true;
         try
         {
-            BuildingTree.BeginUpdate();
-            try
+            // Both drawings come from the same forest and the same masks, so switching style cannot make
+            // the two disagree about what is built or what may be built.
+            var views = new[] { (View: (TreeView)BuildingTree, Nodes: BuildingNodes, Classic: false), (View: (TreeView)BuildingTreeClassic, Nodes: BuildingClassicNodes, Classic: true) };
+            foreach (var (view, nodes, classic) in views)
             {
-                BuildingTree.Nodes.Clear();
-                BuildingNodes.Clear();
-                foreach (var r in roots) AddBuildingNode(r, BuildingTree.Nodes, race, mask, avail, children);
-                // A building whose premises only lead through a premise cycle ends up in no subtree; it
-                // still has to stay reachable.
-                foreach (var b in all)
-                    if (!BuildingNodes.ContainsKey(b)) AddBuildingNode(b, BuildingTree.Nodes, race, mask, avail, children);
-                if (fresh) BuildingTree.ExpandAll();
-                else foreach (var b in expanded)
-                    if (BuildingNodes.TryGetValue(b, out var open)) open.Expand();
+                view.BeginUpdate();
+                try
+                {
+                    view.Nodes.Clear();
+                    nodes.Clear();
+                    foreach (var r in roots) AddBuildingNode(r, view.Nodes, nodes, race, mask, avail, children, classic);
+                    // A building whose premises only lead through a premise cycle ends up in no subtree; it
+                    // still has to stay reachable.
+                    foreach (var b in all)
+                        if (!nodes.ContainsKey(b)) AddBuildingNode(b, view.Nodes, nodes, race, mask, avail, children, classic);
+                    if (fresh) view.ExpandAll();
+                    else foreach (var b in expanded)
+                        if (nodes.TryGetValue(b, out var open)) open.Expand();
+                }
+                finally { view.EndUpdate(); }
             }
-            finally { BuildingTree.EndUpdate(); }
         }
         finally { TreeSync = false; }
 
         bool editable = town != null && town.BuildingsOff >= 0;
-        BuildingTree.Enabled = editable;
+        BuildingTree.Enabled = BuildingTreeClassic.Enabled = editable;
         BuildingNote.Text = editable
             ? BuildingNoteText
             : I18n.T("This game version does not store town buildings in a readable form.");
@@ -847,28 +891,36 @@ public class MainForm : Form
         // on and the cause-chain panel is redrawn for it. The panel is filled here rather than from
         // AfterSelect: that event only fires once the control has a real window, and the panel must follow
         // the click either way.
-        if (BuildingGraphBit >= 0 && BuildingNodes.TryGetValue(BuildingGraphBit, out var keep))
-            BuildingTree.SelectedNode = keep;
+        if (BuildingGraphBit >= 0 && ActiveBuildingNodes().TryGetValue(BuildingGraphBit, out var keep))
+            ActiveBuildingTree().SelectedNode = keep;
         ShowBuildingGraph();
     }
 
-    /// <summary>One node together with its whole subtree. BuildingNodes doubles as the "already placed"
-    /// set: a premise cycle would otherwise send a building back into its own subtree.</summary>
-    private void AddBuildingNode(int bit, TreeNodeCollection parent, int race, long mask, long avail,
-                                 Dictionary<int, List<int>> children)
+    /// <summary>One node together with its whole subtree. The map doubles as the "already placed" set: a
+    /// premise cycle would otherwise send a building back into its own subtree.</summary>
+    private void AddBuildingNode(int bit, TreeNodeCollection parent, Dictionary<int, TreeNode> nodes, int race,
+                                 long mask, long avail, Dictionary<int, List<int>> children, bool classic)
     {
-        if (BuildingNodes.ContainsKey(bit)) return;
+        if (nodes.ContainsKey(bit)) return;
         // A stage that a higher stage replaced counts as built: 魔法行会 4 or an upgraded dwelling took its
         // flag away, but the building is standing, and the tree has to say so.
-        var node = new TreeNode(BuildingLabel(bit, mask, avail, race))
-        {
-            Tag = bit,
-            Checked = Town.Standing(mask, bit),
-        };
+        bool standing = Town.Standing(mask, bit);
+        TreeNode node;
+        if (classic)
+            // Rule-book drawing: only a building this map offers gets a box, so "not here" needs no words,
+            // and the name is left as it is - the shape of the tree is the explanation.
+            node = new TreeNode(BuildingBitName(race, bit))
+            {
+                Tag = bit,
+                StateImageIndex = standing ? BuildingClassicView.BoxOn
+                    : (avail >> bit & 1L) != 0 ? BuildingClassicView.BoxOff : BuildingClassicView.NoBox,
+            };
+        else
+            node = new TreeNode(BuildingLabel(bit, mask, avail, race)) { Tag = bit, Checked = standing };
         parent.Add(node);
-        BuildingNodes[bit] = node;
+        nodes[bit] = node;
         if (children.TryGetValue(bit, out var kids))
-            foreach (var k in kids.OrderBy(x => x)) AddBuildingNode(k, node.Nodes, race, mask, avail, children);
+            foreach (var k in kids.OrderBy(x => x)) AddBuildingNode(k, node.Nodes, nodes, race, mask, avail, children, classic);
     }
 
     /// <summary>
@@ -956,7 +1008,7 @@ public class MainForm : Form
             BuildingGraphBit = -1;
         }
         int pick = SelectedBuildingBit();
-        if (pick < 0 && BuildingGraphBit >= 0 && BuildingNodes.ContainsKey(BuildingGraphBit)) pick = BuildingGraphBit;
+        if (pick < 0 && BuildingGraphBit >= 0 && ActiveBuildingNodes().ContainsKey(BuildingGraphBit)) pick = BuildingGraphBit;
         else if (pick >= 0) BuildingGraphBit = pick;
 
         BuildingGraph.BeginUpdate();
@@ -1006,7 +1058,7 @@ public class MainForm : Form
     }
 
     /// <summary>The building selected in the tree, by its bit number, or -1 when nothing is selected.</summary>
-    private int SelectedBuildingBit() => BuildingTree.SelectedNode?.Tag is int bit ? bit : -1;
+    private int SelectedBuildingBit() => ActiveBuildingTree().SelectedNode?.Tag is int bit ? bit : -1;
 
     /// <summary>The shared help text of the Buildings tab. One literal, because the message extractor
     /// only joins a couple of continued string parts.</summary>
@@ -2685,7 +2737,8 @@ public class MainForm : Form
         int bit = int.Parse(parts[1]), race = town.Profile.Type ?? -1;
         // The panel is filled from the tree selection, so select the node and let ShowBuildingGraph run;
         // a fault in the drawing code has to fail here, not only when the user clicks.
-        if (BuildingNodes.TryGetValue(bit, out var picked)) BuildingTree.SelectedNode = picked;
+        // Whichever style is on screen is the one the test drives.
+        if (ActiveBuildingNodes().TryGetValue(bit, out var picked)) ActiveBuildingTree().SelectedNode = picked;
         ShowBuildingGraph();
         int drawn = BuildingGraph.Nodes.Count;
         var nodes = GraphNodes(race, town.Buildings, bit, parts.Length > 2 && parts[2] == "down");
@@ -2705,14 +2758,30 @@ public class MainForm : Form
     public string TestClickBuilding(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
-        var parts = spec.Split(':', 3);
+        // "townIndex:bit[:off]" drives the tree on show, "townIndex:bit[:off]:classic" switches to the
+        // rule-book drawing first, so both drawings are driven by the same click.
+        var parts = spec.Split(':');
+        bool classic = parts.Length > 3 && parts[^1] == "classic";
+        if (classic) parts = parts[..^1];
         if (parts.Length < 2) throw new InvalidOperationException("want townIndex:bit[:off], got " + spec);
+        if (classic != BuildingStyleClassic.Checked)
+        {
+            BuildingStyleClassic.Checked = classic;
+            ShowBuildingStyle();
+        }
         TestSelectTown(int.Parse(parts[0]), 2);
         int bit = int.Parse(parts[1]);
         bool on = parts.Length < 3 || parts[2] != "off";
-        if (BuildingNodes.TryGetValue(bit, out var node))
+        if (ActiveBuildingNodes().TryGetValue(bit, out var node))
         {
-            node.Checked = on;      // raises AfterCheck, which runs the real click handler
+            if (BuildingStyleClassic.Checked)
+            {
+                // A row without a box cannot be changed by a click, and the test says so rather than
+                // quietly reporting a write that no click could have made.
+                if (!BuildingClassicView.HasBox(node)) throw new InvalidOperationException("bit " + bit + " has no checkbox");
+                ApplyBuildingToggle(bit, on);
+            }
+            else node.Checked = on;      // raises AfterCheck, which runs the real click handler
             // The panel must follow the click, not only an explicit selection change.
             string drawn = BuildingGraph.Nodes.Count > 0 ? BuildingGraph.Nodes[0].Text : "(empty)";
             return "bit " + bit + (on ? " on" : " off") + " built=" + CurrentTown!.Buildings.ToString("X16") +
@@ -2740,21 +2809,34 @@ public class MainForm : Form
     }
 
     /// <summary>Hook: print the checkbox tree of one town as indented text, one line per node with its
-    /// bit and box state ("townIndex"). This is the tree the user sees, not the model behind it, so a
-    /// wrong nesting fails here instead of only on screen.</summary>
+    /// bit and box state ("townIndex", or "townIndex:classic" for the rule-book drawing). A row with no
+    /// box prints as "-- ". This is the tree the user sees, not the model behind it, so a wrong nesting
+    /// fails here instead of only on screen.</summary>
     public string TestBuildingTree(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
-        TestSelectTown(int.Parse(spec), 2);
+        var want = spec.Split(':', 2);
+        TestSelectTown(int.Parse(want[0]), 2);
+        bool classic = want.Length > 1 && want[1] == "classic";
+        if (classic != BuildingStyleClassic.Checked)
+        {
+            BuildingStyleClassic.Checked = classic;
+            ShowBuildingStyle();
+        }
+        TreeView tree = ActiveBuildingTree();
+        var nodes = ActiveBuildingNodes();
         var lines = new List<string>();
         void Flat(TreeNode n, int depth)
         {
-            lines.Add(new string('.', depth * 2) + (n.Checked ? "[x] " : "[ ] ") + (n.Tag as int? ?? -1) + " " + n.Text);
+            string box = !classic ? (n.Checked ? "[x] " : "[ ] ")
+                       : !BuildingClassicView.HasBox(n) ? "-- "
+                       : n.StateImageIndex == BuildingClassicView.BoxOn ? "[x] " : "[ ] ";
+            lines.Add(new string('.', depth * 2) + box + (n.Tag as int? ?? -1) + " " + n.Text);
             foreach (TreeNode child in n.Nodes) Flat(child, depth + 1);
         }
-        foreach (TreeNode n in BuildingTree.Nodes) Flat(n, 0);
-        return CurrentTown?.Name + " nodes=" + BuildingNodes.Count + " roots=" + BuildingTree.Nodes.Count +
-               " expanded=" + (BuildingTree.Nodes.Count > 0 && BuildingTree.Nodes[0].IsExpanded) + "\n" +
+        foreach (TreeNode n in tree.Nodes) Flat(n, 0);
+        return CurrentTown?.Name + (classic ? " style=classic" : "") + " nodes=" + nodes.Count + " roots=" + tree.Nodes.Count +
+               " expanded=" + (tree.Nodes.Count > 0 && tree.Nodes[0].IsExpanded) + "\n" +
                string.Join("\n", lines);
     }
 
