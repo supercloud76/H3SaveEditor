@@ -19,8 +19,9 @@ public sealed class BuildingClassicView : TreeView
     private static readonly Color AvailColour = Color.FromArgb(140, 0, 0);
 
     // The process is DPI-aware, so this reads the real screen DPI; the rest of the form scales the same
-    // way (MainForm.DpiScale), and a value computed here is valid before the first handle exists.
-    private static readonly float Scale = InitScale();
+    // way (MainForm.DpiScale), and a value computed here is valid before the first handle exists. The
+    // name avoids Scale, which would hide Control.Scale.
+    private static readonly float DpiRatio = InitScale();
 
     private static float InitScale()
     {
@@ -46,7 +47,7 @@ public sealed class BuildingClassicView : TreeView
         StateImageList = BoxStrip();
     }
 
-    private static int S(int designPx) => (int)Math.Round(designPx * Scale);
+    private static int S(int designPx) => (int)Math.Round(designPx * DpiRatio);
 
     public static bool HasBox(TreeNode node) => node.StateImageIndex != NoBox;
 
@@ -84,15 +85,16 @@ public sealed class BuildingClassicView : TreeView
 
     protected override void OnDrawNode(DrawTreeNodeEventArgs e)
     {
+        if (e.Node is not TreeNode node) return;
         var g = e.Graphics;
         var b = e.Bounds;
-        bool on = e.Node.StateImageIndex == BoxOn;
-        bool chosen = e.Node == SelectedNode;
+        bool on = node.StateImageIndex == BoxOn;
+        bool chosen = node == SelectedNode;
         if (chosen)
             g.FillRectangle(SystemBrushes.Highlight, b.X, b.Y, Math.Max(1, b.Width), b.Height);
         Color fore = chosen ? SystemColors.HighlightText
-                   : on ? SystemColors.WindowText : e.Node.StateImageIndex == BoxOff ? AvailColour : OffColour;
-        TextRenderer.DrawText(g, e.Node.Text, on ? BoldFace ?? Font : Font, b, fore,
+                   : on ? SystemColors.WindowText : node.StateImageIndex == BoxOff ? AvailColour : OffColour;
+        TextRenderer.DrawText(g, node.Text, on ? BoldFace ?? Font : Font, b, fore,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 

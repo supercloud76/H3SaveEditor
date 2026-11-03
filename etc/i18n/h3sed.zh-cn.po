@@ -8,9 +8,6 @@ msgstr "Content-Type: text/plain; charset=UTF-8\n"
 msgid "  heroes: {0}, towns: {1}"
 msgstr "  英雄：{0}，城镇：{1}"
 
-msgid "(cannot build here)"
-msgstr "（不可建）"
-
 msgid "(needs: {0})"
 msgstr "（需要：{0}）"
 

@@ -921,7 +921,7 @@ public class MainForm : Form
                     : (avail >> bit & 1L) != 0 ? BuildingClassicView.BoxOff : BuildingClassicView.NoBox,
             };
         else
-            node = new TreeNode(BuildingLabel(bit, mask, avail, race)) { Tag = bit, Checked = standing };
+            node = new TreeNode(BuildingLabel(bit, mask, race)) { Tag = bit, Checked = standing };
         parent.Add(node);
         nodes[bit] = node;
         if (children.TryGetValue(bit, out var kids))
@@ -939,14 +939,13 @@ public class MainForm : Form
     {
         var t = GameData.TownBuildings;
         long mask = town?.Buildings ?? 0;
-        long avail = town?.BuildingsAvail ?? 0;
         int race = town?.Profile.Type ?? -1;
 
         var (standard, special, dwell) = BuildingBitsOf(town);
 
         List<KeyValuePair<int, string>> Rows(List<int> bits) =>
             t.ForestOrder(race, bits)
-             .Select(p => new KeyValuePair<int, string>(p.Bit, new string('\u3000', p.Depth) + BuildingLabel(p.Bit, mask, avail, race)))
+             .Select(p => new KeyValuePair<int, string>(p.Bit, new string('\u3000', p.Depth) + BuildingLabel(p.Bit, mask, race)))
              .ToList();
         return (Rows(standard), Rows(special), Rows(dwell));
     }
@@ -972,8 +971,10 @@ public class MainForm : Form
         return (standard, special, dwell);
     }
 
-    /// <summary>Row text: the name, then what is still missing and whether the map offers the building.</summary>
-    private static string BuildingLabel(int bit, long mask, long avail, int race)
+    /// <summary>Row text: the name, then what is still missing before it could be built. Whether this map
+    /// offers the building at all is not written here - the rule-book drawing shows that by leaving the row
+    /// without a box, and a row here can be ticked either way because the missing pieces get built first.</summary>
+    private static string BuildingLabel(int bit, long mask, int race)
     {
         string name = BuildingBitName(race, bit);
         if (!Town.Standing(mask, bit))
@@ -981,7 +982,6 @@ public class MainForm : Form
             var miss = GameData.TownBuildings.MissingPrereqs(race, mask, bit);
             if (miss.Count > 0)
                 name += " " + I18n.TF("(needs: {0})", string.Join(", ", miss.Select(p => BuildingBitName(race, p))));
-            if ((avail >> bit & 1L) == 0) name += " " + I18n.T("(cannot build here)");
         }
         return name;
     }

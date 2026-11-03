@@ -11,9 +11,6 @@ msgstr "Content-Type: text/plain; charset=UTF-8\n"
 msgid "  heroes: {0}, towns: {1}"
 msgstr ""
 
-msgid "(cannot build here)"
-msgstr ""
-
 msgid "(needs: {0})"
 msgstr ""
 
