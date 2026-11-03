@@ -315,9 +315,6 @@ msgstr "存档另存为"
 msgid "Scrolls"
 msgstr "卷轴"
 
-msgid "Search"
-msgstr "搜索"
-
 msgid "Select all"
 msgstr "全选"
 
@@ -483,9 +480,6 @@ msgstr "h3sed-cs - 《英雄无敌3》存档编辑器（.NET 移植版）。"
 
 msgid "h3sed-cs 1.0 (.NET port of h3sed 4.0)"
 msgstr "h3sed-cs 1.0（h3sed 4.0 的 .NET 移植版）"
-
-msgid "hero name or text"
-msgstr "英雄名或文本"
 
 msgid "inactive"
 msgstr "未激活"

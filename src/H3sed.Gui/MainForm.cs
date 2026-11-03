@@ -39,7 +39,6 @@ public class MainForm : Form
     // The two lists are switched the same way the detail panels on the right are switched: one tab
     // strip, one page per list.
     private readonly TabControl ListTabs = new() { Dock = DockStyle.Fill };
-    private readonly TextBox SearchBox = new();
     private readonly ToolStripDropDown FactionDrop = new();
     private readonly CheckedListBox FactionBox = new() { CheckOnClick = true, IntegralHeight = false, Width = S(150), Height = S(200) };
     private readonly Button BtnFactionAll = new() { AutoSize = true }, BtnFactionNone = new() { AutoSize = true }, BtnFactionOk = new() { AutoSize = true };
@@ -54,7 +53,6 @@ public class MainForm : Form
     // map info strip under the menu: name + version row, then scrollable description
     private readonly Panel MapPanel = new() { Dock = DockStyle.Top, Height = S(150), Padding = new Padding(S(8), S(2), S(8), S(6)) };
     private readonly Panel MapTop = new() { Dock = DockStyle.Top, Height = S(24) };
-    private readonly Panel SearchPanel = new() { Dock = DockStyle.Top, Height = S(42) };
     private readonly Label MapNameLabel = new() { AutoSize = true, Dock = DockStyle.Left, Padding = new Padding(0, S(3), S(10), 0) };
     private readonly Label MapVersionLabel = new() { AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(S(10), S(3), 0, 0) };
     private readonly Label MapDescLabel = new() { AutoSize = true, Dock = DockStyle.Left, Padding = new Padding(0, S(5), S(6), 0) };
@@ -191,12 +189,6 @@ public class MainForm : Form
         TbSaveAs.Click += (_, _) => DoSaveAs();
         Toolbar.Items.AddRange(new ToolStripItem[] { TbOpen, TbSave, TbSaveAs });
 
-        // Nothing sits to the left of the search row any more, so it starts at the left edge.
-        var searchLabel = new Label { Text = I18n.T("Search"), AutoSize = true, Padding = new Padding(0, S(6), 0, 0) };
-        SearchBox.PlaceholderText = I18n.T("hero name or text");
-        SearchBox.SetBounds(S(62), S(8), S(220), S(23));
-        SearchBox.TextChanged += (_, _) => { PopulateHeroList(); PopulateTownList(); };
-
         HeroList.Dock = DockStyle.Fill;
         HeroList.View = View.Details;
         HeroList.FullRowSelect = true;
@@ -228,8 +220,6 @@ public class MainForm : Form
         TownColumnTitles = TownList.Columns.Cast<ColumnHeader>().Select(c => c.Text).ToArray();
         TownList.ColumnClick += (_, e) => OnTownColumnClick(e.Column);
         TownList.SelectedIndexChanged += (_, _) => ShowTown(TownList.SelectedItems.Count > 0 ? TownList.SelectedItems[0].Tag as Town : null);
-
-        searchLabel.Location = new Point(S(118), S(12));
         BtnFactionAll.Text = I18n.T("Select all");
         BtnFactionNone.Text = I18n.T("Clear");
         BtnFactionAll.Click += (_, _) => SetAllFactions(true);
@@ -257,8 +247,6 @@ public class MainForm : Form
         facPanel.Controls.Add(facBtns);
         // A plain Panel has no PreferredSize, so the host must keep the panel's own size.
         FactionDrop.Items.Add(new ToolStripControlHost(facPanel) { AutoSize = false, Size = new Size(S(170), S(250)) });
-        SearchPanel.Controls.Add(searchLabel);
-        SearchPanel.Controls.Add(SearchBox);
         // One page per list; the tab strip is the switch, and the page that is showing is the only one
         // that draws its list. Heroes stay first, as before.
         var heroPage = new TabPage(I18n.T("Heroes"));
@@ -267,19 +255,7 @@ public class MainForm : Form
         townPage.Controls.Add(TownList);
         ListTabs.TabPages.Add(heroPage);
         ListTabs.TabPages.Add(townPage);
-        // The search row belongs right above the list it filters, so it moves to the page that is showing;
-        // it is added last there, which is what keeps it on the top edge of the page above the list.
-        ListTabs.SelectedIndexChanged += (_, _) =>
-        {
-            var page = ListTabs.SelectedTab;
-            if (page != null && !ReferenceEquals(SearchPanel.Parent, page))
-            {
-                SearchPanel.Parent?.Controls.Remove(SearchPanel);
-                page.Controls.Add(SearchPanel);
-            }
-            ShowListSide(ListTabs.SelectedIndex == 0);
-        };
-        heroPage.Controls.Add(SearchPanel);
+        ListTabs.SelectedIndexChanged += (_, _) => ShowListSide(ListTabs.SelectedIndex == 0);
 
         var split = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1000, 600) };
         MainSplit = split;
@@ -344,7 +320,6 @@ public class MainForm : Form
     {
         float f = DeviceDpi / 96f;
         int gap = (int)Math.Round(14 * f);
-        SearchPanel.Height = (int)Math.Round(31 * f) + gap;
         MapTop.Height = (int)Math.Round(24 * f) + gap;
         MapPanel.Padding = new Padding((int)Math.Round(8 * f), (int)Math.Round(4 * f), (int)Math.Round(8 * f), gap);
         MapDescLabel.Padding = new Padding(0, (int)Math.Round(5 * f), (int)Math.Round(6 * f), 0);
@@ -1196,10 +1171,8 @@ public class MainForm : Form
         HeroList.BeginUpdate();
         HeroList.Items.Clear();
         if (Sf == null) { HeroList.EndUpdate(); return; }
-        var filter = SearchBox.Text.Trim();
         foreach (var hero in Exporters.SortedHeroes(Sf))
         {
-            if (filter.Length > 0 && !hero.Matches(new[] { filter }, new Dictionary<string, List<string>>())) continue;
             var faction = hero.Profile.FormatFaction(hero.V);
             if (!PassesFactionFilter(faction)) continue;
             var s = hero.Stats;
@@ -1225,13 +1198,9 @@ public class MainForm : Form
         TownList.BeginUpdate();
         TownList.Items.Clear();
         if (Sf == null) { TownList.EndUpdate(); return; }
-        var filter = SearchBox.Text.Trim();
         foreach (var town in Exporters.SortedTowns(Sf))
         {
             var faction = town.Profile.FormatFaction(town.V);
-            var hay = town.ToString() + " " + faction + " " +
-                town.Profile.FormatType(town.V) + " " + town.Profile.FormatLocation();
-            if (filter.Length > 0 && !hay.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
             if (!PassesFactionFilter(faction)) continue;
             var item = new ListViewItem(town.ToString()) { Tag = town };
             item.SubItems.Add(faction);
@@ -2188,7 +2157,7 @@ public class MainForm : Form
     {
         TbSave.Enabled = TbSaveAs.Enabled = !empty;
         Tabs.Enabled = TownTabs.Enabled = !empty;
-        HeroList.Enabled = TownList.Enabled = SearchBox.Enabled = ListTabs.Enabled = !empty;
+        HeroList.Enabled = TownList.Enabled = ListTabs.Enabled = !empty;
         if (empty)
         {
             MapNameLabel.Text = I18n.T("Map") + ":";

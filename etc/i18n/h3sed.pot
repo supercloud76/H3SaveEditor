@@ -318,9 +318,6 @@ msgstr ""
 msgid "Scrolls"
 msgstr ""
 
-msgid "Search"
-msgstr ""
-
 msgid "Select all"
 msgstr ""
 
@@ -484,9 +481,6 @@ msgid "h3sed-cs - Heroes3 Savegame Editor (.NET port)."
 msgstr ""
 
 msgid "h3sed-cs 1.0 (.NET port of h3sed 4.0)"
-msgstr ""
-
-msgid "hero name or text"
 msgstr ""
 
 msgid "inactive"
