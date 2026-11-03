@@ -771,6 +771,9 @@ public class MainForm : Form
     {
         BuildingTreeClassic.Visible = BuildingStyleClassic.Checked;
         BuildingTree.Visible = !BuildingStyleClassic.Checked;
+        // The note under the header is what says what a grey row means, and it only applies to the
+        // rule-book drawing, so it is rewritten together with the switch.
+        if (CurrentTown != null && CurrentTown.BuildingsOff >= 0) BuildingNote.Text = BuildingNoteText;
         // The tree that was hidden has no window yet, and building it is exactly where a bad setup of the
         // row height or the image list shows up. Reading Handle forces that window now, in this call,
         // rather than on the next paint - so a test hook sees the failure instead of the user sitting
@@ -1001,10 +1004,10 @@ public class MainForm : Form
         return en is { Length: > 0 } ? DataNames.Display("building", en) : I18n.TF("Building {0}", bit);
     }
 
-    /// <summary>Draw the cause chain of the building selected in the tree: under it every
-    /// prerequisite in turn, and as a second root everything that needs it. A building that was already
-    /// shown higher up is named once and marked, which keeps a shared prerequisite (the tavern under
-    /// both hall stages) readable instead of repeating a whole subtree.</summary>
+    /// <summary>Draw two things about the building selected in the tree: the order in which its
+    /// prerequisites and itself can be built, top down, and below that everything that would have to be
+    /// demolished with it. A building shown twice is named once and marked, which keeps a shared
+    /// prerequisite (the tavern under both hall stages) readable instead of repeating a whole subtree.</summary>
     private void ShowBuildingGraph()
     {
         if (!ReferenceEquals(BuildingGraphTown, CurrentTown))
@@ -1026,18 +1029,57 @@ public class MainForm : Form
         }
         int race = CurrentTown.Profile.Type ?? -1;
         long mask = CurrentTown.Buildings;
-        bool built = Town.Standing(mask, pick);
-        var root = BoldNode(BuildingBitName(race, pick) + (built ? "" : " " + I18n.T("(not built)")));
-        root.Nodes.AddRange(GraphNodes(race, mask, pick, false).ToArray());
+        var chain = BoldNode(I18n.T("Build order up to this building"));
+        chain.Nodes.AddRange(BuildOrderNodes(race, mask, pick).ToArray());
         var below = BoldNode(I18n.T("Needed by"));
         var down = GraphNodes(race, mask, pick, true);
         if (down.Count == 0) below.Nodes.Add(new TreeNode(I18n.T("Nothing")));
         else below.Nodes.AddRange(down.ToArray());
-        BuildingGraph.Nodes.Add(root);
+        BuildingGraph.Nodes.Add(chain);
         BuildingGraph.Nodes.Add(below);
-        root.ExpandAll();
+        chain.ExpandAll();
         below.ExpandAll();
         BuildingGraph.EndUpdate();
+    }
+
+    /// <summary>The prerequisites of one building, printed in the order they can be built: what needs nothing
+    /// comes first and the picked building comes last, so the lines read 堡垒, then 岗楼, then 高级岗楼 rather
+    /// than starting from the last one and hanging the others underneath it. The picked building is drawn
+    /// bold as the end of the chain. A premise reached from two sides is named once and marked; a premise
+    /// that only exists inside a cycle has no correct place in the order, so it is named flat instead of
+    /// left out.</summary>
+    private List<TreeNode> BuildOrderNodes(int race, long mask, int pick)
+    {
+        var tb = GameData.TownBuildings;
+        // The closure: the picked building and, transitively, everything its prerequisites need.
+        var closure = new List<int> { pick };
+        for (int i = 0; i < closure.Count; i++)
+            foreach (var p in tb.DirectPremises(race, closure[i]))
+                if (!closure.Contains(p)) closure.Add(p);
+        // Inside that closure an edge points from a premise to the building that needs it, which is the
+        // direction the picture follows.
+        var forward = new Dictionary<int, List<int>>();
+        foreach (var b in closure)
+            foreach (var p in tb.DirectPremises(race, b))
+            {
+                if (!closure.Contains(p)) continue;
+                if (!forward.TryGetValue(p, out var to)) forward[p] = to = new List<int>();
+                if (!to.Contains(b)) to.Add(b);
+            }
+        var roots = closure.Where(b => tb.DirectPremises(race, b).All(p => !closure.Contains(p))).OrderBy(x => x).ToList();
+        var drawn = new HashSet<int>();
+        TreeNode Node(int bit)
+        {
+            if (!drawn.Add(bit)) return new TreeNode(BuildingBitName(race, bit) + " " + I18n.T("(see above)"));
+            string name = BuildingBitName(race, bit) + (Town.Standing(mask, bit) ? "" : " " + I18n.T("(not built)"));
+            var node = bit == pick ? BoldNode(name) : new TreeNode(name);
+            if (forward.TryGetValue(bit, out var to))
+                foreach (var n in to.OrderBy(x => x)) node.Nodes.Add(Node(n));
+            return node;
+        }
+        var lines = roots.Select(Node).ToList();
+        foreach (var b in closure.Where(b => !drawn.Contains(b)).OrderBy(x => x)) lines.Add(Node(b));
+        return lines;
     }
 
     private TreeNode BoldNode(string text) => new(text) { NodeFont = new Font(BuildingGraph.Font, FontStyle.Bold) };
@@ -1065,9 +1107,12 @@ public class MainForm : Form
     /// <summary>The building selected in the tree, by its bit number, or -1 when nothing is selected.</summary>
     private int SelectedBuildingBit() => ActiveBuildingTree().SelectedNode?.Tag is int bit ? bit : -1;
 
-    /// <summary>The shared help text of the Buildings tab. One literal, because the message extractor
-    /// only joins a couple of continued string parts.</summary>
-    private static string BuildingNoteText => I18n.T("Tick a building to construct it, clear it to demolish. An upgrade replaces the stage below it. Missing prerequisites are built automatically; demolishing a building removes what needs it. Each building is indented under the one that has to be built first.");
+    /// <summary>The text above the two drawings; one literal, because the message extractor only joins a
+    /// couple of continued string parts. The rule-book drawing explains itself by its shape, but a
+    /// row without a box still has to be read once before it is obvious, so while that style is on the
+    /// note says what grey means and points at the same grey row in the game.</summary>
+    private string BuildingNoteText => I18n.T("Tick a building to construct it, clear it to demolish. An upgrade replaces the stage below it. Missing prerequisites are built automatically; demolishing a building removes what needs it. Each building is indented under the one that has to be built first.") +
+        (BuildingStyleClassic.Checked ? " " + I18n.T("A grey row without a box is a building this map has no condition for - the town screen in the game greys out the same one.") : "");
 
     // ---------------- per-file data setup ----------------
 
@@ -2730,8 +2775,9 @@ public class MainForm : Form
     }
 
 
-    /// <summary>Hook: print the cause chain of one building, prerequisites by default and the buildings
-    /// that need it with ":down" ("townIndex:bit[:down]").</summary>
+    /// <summary>Hook: print what the cause-chain panel draws for one building - the build order up to it and
+    /// what depends on it - or, with ":down", the model's dependents ("townIndex:bit[:down]"). The default
+    /// reads the panel itself, so a chain drawn in the wrong order fails here.</summary>
     public string TestBuildingGraph(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
@@ -2746,7 +2792,11 @@ public class MainForm : Form
         if (ActiveBuildingNodes().TryGetValue(bit, out var picked)) ActiveBuildingTree().SelectedNode = picked;
         ShowBuildingGraph();
         int drawn = BuildingGraph.Nodes.Count;
-        var nodes = GraphNodes(race, town.Buildings, bit, parts.Length > 2 && parts[2] == "down");
+        // ":down" checks the table walk directly; the default prints the panel, because the order of the
+        // lines is the part the user reads.
+        var nodes = parts.Length > 2 && parts[2] == "down"
+            ? GraphNodes(race, town.Buildings, bit, true)
+            : BuildingGraph.Nodes.Cast<TreeNode>().ToList();
         var lines = new List<string>();
         void Flat(TreeNode n, int depth)
         {
@@ -2754,7 +2804,7 @@ public class MainForm : Form
             foreach (TreeNode child in n.Nodes) Flat(child, depth + 1);
         }
         foreach (var n in nodes) Flat(n, 0);
-        return "bit " + bit + (parts.Length > 2 && parts[2] == "down" ? " needs-nobody" : " needs") + " " + town.Name +
+        return "bit " + bit + (parts.Length > 2 && parts[2] == "down" ? " dependents" : " build-order") + " " + town.Name +
                " panel_nodes=" + drawn + "\n" + string.Join("\n", lines);
     }
 
@@ -2763,10 +2813,11 @@ public class MainForm : Form
     public string TestClickBuilding(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
-        // "townIndex:bit[:off]" drives the tree on show, "townIndex:bit[:off]:classic" switches to the
-        // rule-book drawing first, so both drawings are driven by the same click.
+        // "townIndex:bit[:off]" drives the tree on show; adding ":classic" switches to the rule-book
+        // drawing first, so both drawings are driven by the same click. The marker is only read when a
+        // bit number precedes it, which keeps "townIndex:bit:classic" from being taken as a state.
         var parts = spec.Split(':');
-        bool classic = parts.Length > 3 && parts[^1] == "classic";
+        bool classic = parts.Length >= 3 && parts[^1] == "classic";
         if (classic) parts = parts[..^1];
         if (parts.Length < 2) throw new InvalidOperationException("want townIndex:bit[:off], got " + spec);
         if (classic != BuildingStyleClassic.Checked)
@@ -2787,11 +2838,18 @@ public class MainForm : Form
                 ApplyBuildingToggle(bit, on);
             }
             else node.Checked = on;      // raises AfterCheck, which runs the real click handler
-            // The panel must follow the click, not only an explicit selection change.
-            string drawn = BuildingGraph.Nodes.Count > 0 ? BuildingGraph.Nodes[0].Text : "(empty)";
+            // The panel must follow the click, not only an explicit selection change. Its lines are printed
+            // as they are drawn: the order of the build-order section is part of what has to stay right.
+            var panel = new List<string>();
+            void Flat(TreeNode n, int depth)
+            {
+                panel.Add(new string('.', depth) + n.Text);
+                foreach (TreeNode child in n.Nodes) Flat(child, depth + 1);
+            }
+            foreach (TreeNode n in BuildingGraph.Nodes) Flat(n, 0);
             return "bit " + bit + (on ? " on" : " off") + " built=" + CurrentTown!.Buildings.ToString("X16") +
-                   " panel_nodes=" + BuildingGraph.Nodes.Count + " panel_root=" + drawn +
-                   " status=" + StatusLabel.Text;
+                   " panel_nodes=" + BuildingGraph.Nodes.Count + " status=" + StatusLabel.Text +
+                   "\n" + string.Join("\n", panel);
         }
         throw new InvalidOperationException("no row for bit " + bit);
     }

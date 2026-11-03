@@ -29,6 +29,10 @@ msgstr ""
 msgid "<taken by {0}>"
 msgstr ""
 
+msgid "A grey row without a box is a building this map has no condition for"
+" - the town screen in the game greys out the same one."
+msgstr ""
+
 msgid "Add"
 msgstr ""
 
@@ -75,6 +79,9 @@ msgid "Basic"
 msgstr ""
 
 msgid "Biography"
+msgstr ""
+
+msgid "Build order up to this building"
 msgstr ""
 
 msgid "Building {0}"
