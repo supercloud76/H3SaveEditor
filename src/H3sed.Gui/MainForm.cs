@@ -735,12 +735,11 @@ public class MainForm : Form
         var graphTitle = new Label { Text = I18n.T("Cause chain of the selected building"), AutoSize = true, Font = new Font(BuildingGraph.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
         bldGrid.Controls.Add(treeTitle, 0, 1);
         bldGrid.Controls.Add(graphTitle, 1, 1);
-        // What the two line styles of the picture mean, written under the picture that uses them.
-        // The box also carries the same words, but a reader who only glances at the picture gets the
-        // answer without working out what a line was meant to say.
+        // What the two colours of the picture mean, written under the picture that uses them: green is
+        // standing in the save, red is not, and the thick dark edge marks the one that is selected.
         var bldLegend = new Label
         {
-            Text = I18n.T("Legend: a box with a solid dark border is already built; a box with a dashed grey border is not built yet."),
+            Text = I18n.T("Legend: a green box is already built; a red box is not built yet; the box with the thick dark edge is the one selected."),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(S(2), S(0), S(2), S(4))

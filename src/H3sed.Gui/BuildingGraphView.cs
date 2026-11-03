@@ -29,9 +29,17 @@ public sealed class BuildingGraphView : Panel
     public int PlacedBoxes => Boxes.Count;
 
     private static readonly Color OffColour = Color.FromArgb(120, 120, 120);
-    private static readonly Color BuiltColour = Color.FromArgb(30, 30, 30);
     private static readonly Color LineColour = Color.FromArgb(95, 95, 95);
     private static readonly Color PickColour = Color.FromArgb(150, 0, 0);
+    // Two fill colours now say what the words in the boxes used to: a green box is a building that
+    // stands in the save, a red box is one that does not. The border keeps to the same colour as the
+    // fill, so a box says one thing rather than two. Colour is quicker to read than a word, and it does
+    // not make the picture any wider.
+    private static readonly Color BuiltFill = Color.FromArgb(226, 243, 223);
+    private static readonly Color BuiltLine = Color.FromArgb(46, 125, 50);
+    private static readonly Color OffFill = Color.FromArgb(250, 235, 235);
+    private static readonly SolidBrush BuiltFillBrush = new SolidBrush(BuiltFill);
+    private static readonly SolidBrush OffFillBrush = new SolidBrush(OffFill);
 
     // The process is DPI-aware, so this reads the real screen DPI, the way MainForm.DpiScale does, and it
     // is valid before the first window exists. The name avoids Scale, which would hide Control.Scale.
@@ -44,11 +52,6 @@ public sealed class BuildingGraphView : Panel
     }
 
     private static int S(int designPx) => (int)Math.Round(designPx * DpiRatio);
-
-    /// <summary>The word put in a box next to the building name, saying whether that building is standing
-    /// in the save yet. The line style says the same thing, but a word is easier to take in than having
-    /// to work out what a line meant.</summary>
-    private static string Marker(bool built) => built ? I18n.T("built") : I18n.T("not built");
 
     private List<Node> Items = new();
     private List<(int From, int To)> Edges = new();
@@ -222,12 +225,8 @@ public sealed class BuildingGraphView : Panel
                 var face = n.Picked ? BoldFace ?? Font : Font;
                 var size = TextRenderer.MeasureText(n.Name, face, new Size(0, 0),
                     TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                // Room for the word about whether it is built as well: the box is wide enough for the
-                // name and the word side by side, so neither is cut off.
-                var mark = TextRenderer.MeasureText(Marker(n.Built), Font, new Size(0, 0),
-                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                wide[id] = Math.Max(S(48), size.Width + mark.Width + S(16) + 2 * pad);
-                tall[id] = Math.Max(S(24), Math.Max(size.Height, mark.Height) + 2 * pad);
+                wide[id] = Math.Max(S(48), size.Width + 2 * pad);
+                tall[id] = Math.Max(S(24), size.Height + 2 * pad);
             }
 
         int RowWidth(int level)
@@ -373,18 +372,16 @@ public sealed class BuildingGraphView : Panel
         {
             if (!Boxes.TryGetValue(n.Bit, out var box)) continue;
             var r = new Rectangle(box.X + dx, box.Y + dy, box.Width, box.Height);
-            g.FillRectangle(Brushes.White, r);
-            using var edge = new Pen(n.Picked ? PickColour : n.Built ? BuiltColour : OffColour,
-                n.Picked ? Math.Max(2, S(2)) : 1);
+            // The fill is what tells built from not built; the border agrees with it. The box that was
+            // picked keeps its thick dark red edge, on top of whichever fill belongs to it.
+            g.FillRectangle(n.Built ? BuiltFillBrush : OffFillBrush, r);
+            using var edge = new Pen(n.Picked ? PickColour : n.Built ? BuiltLine : OffColour,
+                n.Picked ? Math.Max(2, S(2)) : Math.Max(1, S(1)));
             if (!n.Built && !n.Picked) edge.DashStyle = DashStyle.Dash;
             g.DrawRectangle(edge, r.X, r.Y, r.Width - 1, r.Height - 1);
             TextRenderer.DrawText(g, n.Name, n.Picked ? BoldFace ?? Font : Font, r,
                 n.Built || n.Picked ? SystemColors.WindowText : OffColour,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            // The word about built or not built sits on the right of the box, in the colour of its
-            // border, so the two agree about what they are saying.
-            TextRenderer.DrawText(g, Marker(n.Built), Font, r, n.Built ? BuiltColour : OffColour,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
     }
 
