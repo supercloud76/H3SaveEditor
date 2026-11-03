@@ -232,7 +232,7 @@ msgid "Movement left"
 msgstr "剩余移动力"
 
 msgid "Movement left / total"
-msgstr "剩余移动力/总移动力"
+msgstr "移动力(剩余/总)"
 
 msgid "Movement total"
 msgstr "总移动力"

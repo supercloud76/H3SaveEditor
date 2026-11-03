@@ -201,7 +201,7 @@ public class MainForm : Form
         HeroList.Columns.Add(I18n.T("Defense"), S(46));
         HeroList.Columns.Add(I18n.T("Power"), S(42));
         HeroList.Columns.Add(I18n.T("Knowledge"), S(46));
-        HeroList.Columns.Add(I18n.T("Movement left / total"), S(150));
+        HeroList.Columns.Add(I18n.T("Movement left / total"), S(110));
         HeroList.Columns.Add(I18n.T("Mana"), S(44));
         HeroList.Columns.Add(I18n.T("Status"), S(58));
         HeroColumnTitles = HeroList.Columns.Cast<ColumnHeader>().Select(c => c.Text).ToArray();
