@@ -1951,6 +1951,17 @@ public class MainForm : Form
         {
             SkillRows.Controls.Clear();
             var hero = Current;
+            // The name column is only as wide as the longest name in this list. A fixed wide column pushed
+            // the level dropdown far away from the text it belongs to; measuring keeps the rows lined up and
+            // puts the dropdown at a normal distance after the name.
+            int nameW = S(60);
+            if (hero != null)
+                foreach (var s in hero.Skills)
+                {
+                    int w = TextRenderer.MeasureText(I18n.TC("skill", s.Name), Font, Size.Empty,
+                        TextFormatFlags.Default).Width + S(8);
+                    if (w > nameW) nameW = w;
+                }
             if (hero != null)
             {
                 for (int i = 0; i < hero.Skills.Count; i++)
@@ -1958,7 +1969,7 @@ public class MainForm : Form
                     var sk = hero.Skills[i];
                     int idx = i;
                     var rowPanel = new Panel { AutoSize = false, Margin = new Padding(0, S(1), S(8), S(1)) };
-                    var lbl = new Label { Text = I18n.TC("skill", sk.Name), AutoSize = false, Width = S(220), AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
+                    var lbl = new Label { Text = I18n.TC("skill", sk.Name), AutoSize = false, Width = nameW, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
                     var lvl = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AutoSize = false, Width = S(110) };
                     lvl.Items.AddRange(SkillLevelsEn.Select(s => I18n.TC("skilllevel", s)).ToArray());
                     int li = Array.IndexOf(SkillLevelsEn, sk.Level);
