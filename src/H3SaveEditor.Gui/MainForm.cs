@@ -98,7 +98,8 @@ public class MainForm : Form
     private readonly ArmyEditor HeroArmy = new(), TownArmy = new();
 
     // equipment / inventory / spells
-    private readonly TableLayoutPanel EquipGrid = new() { Dock = DockStyle.Top, ColumnCount = 3, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+    // Same as the army editor: sized to its content, never docked, so the scroll host can show both bars.
+    private readonly TableLayoutPanel EquipGrid = new() { ColumnCount = 3, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
     private readonly Dictionary<string, ComboBox> EquipCombos = new();
     // Full dropdown pools per equipment slot, so a slot can be reopened after a combination
     // artifact releases it.
@@ -601,7 +602,7 @@ public class MainForm : Form
     private void BuildStatsTab()
     {
         var page = new TabPage(I18n.T("Stats")) { Padding = new Padding(S(10)) };
-        var grid = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 4, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        var grid = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
         for (int i = 0; i < 4; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         void Num(NumericUpDown n, decimal max)
@@ -669,7 +670,11 @@ public class MainForm : Form
         btnPanel.Controls.Add(BtnApply);
         grid.Controls.Add(btnPanel, 1, row);
 
-        page.Controls.Add(grid);
+        // The stats rows are taller than the side panel, and a docked grid is clipped instead of scrolled.
+        // Sizing to content inside an AutoScroll host gives back both bars, same as the army and equipment tabs.
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        scroll.Controls.Add(grid);
+        page.Controls.Add(scroll);
         Tabs.TabPages.Add(page);
     }
 
@@ -707,7 +712,9 @@ public class MainForm : Form
         var page = new TabPage(I18n.T("Equipment")) { Padding = new Padding(S(10)) };
         // (label, combo, options button), each column sized to its content.
         for (int i = 0; i < 3; i++) EquipGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        page.Controls.Add(EquipGrid);
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        scroll.Controls.Add(EquipGrid);
+        page.Controls.Add(scroll);
         Tabs.TabPages.Add(page);
     }
 
@@ -3230,7 +3237,9 @@ public class MainForm : Form
 
         public ArmyEditor()
         {
-            Dock = DockStyle.Top;
+            // No Dock: a docked panel is stretched to the host's width, so the column widths get squeezed
+            // and the AutoScroll host around this editor never reports a width to scroll to. Sizing to
+            // content and leaving it anchored top-left is what makes the horizontal scrollbar appear.
             AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
             ColumnCount = 7; RowCount = 7;
             for (int c = 0; c < 7; c++) ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
