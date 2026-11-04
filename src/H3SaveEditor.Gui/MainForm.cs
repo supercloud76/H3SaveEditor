@@ -51,8 +51,18 @@ public class MainForm : Form
     private bool FactionFilterLoading;
     public readonly ListView HeroList = new();
     public readonly ListView TownList = new();
+    public readonly ListView PlayerList = new();
     private readonly TabControl Tabs = new() { Dock = DockStyle.Fill };
     private readonly TabControl TownTabs = new() { Dock = DockStyle.Fill, Visible = false };
+    private readonly TabControl PlayerTabs = new() { Dock = DockStyle.Fill, Visible = false };
+    // A player has no name in the save, only a number, so the detail side is a plain list of the
+    // seven amounts the game shows in its top bar.
+    private readonly Label PlayerName = new();
+    private readonly List<NumericUpDown> PlayerNums = new();
+    private Player? CurrentPlayer;
+    private string[] PlayerColumnTitles = Array.Empty<string>();
+    private int PlayerSortColumn = -1;
+    private bool PlayerSortAscending = true;
 
     // map info strip under the menu: name + version row, then scrollable description
     private readonly Panel MapPanel = new() { Dock = DockStyle.Top, Height = S(150), Padding = new Padding(S(8), S(2), S(8), S(6)) };
@@ -224,6 +234,25 @@ public class MainForm : Form
         TownColumnTitles = TownList.Columns.Cast<ColumnHeader>().Select(c => c.Text).ToArray();
         TownList.ColumnClick += (_, e) => OnTownColumnClick(e.Column);
         TownList.SelectedIndexChanged += (_, _) => ShowTown(TownList.SelectedItems.Count > 0 ? TownList.SelectedItems[0].Tag as Town : null);
+
+        // The third entry next to heroes and towns: one row per player, with the resources the game
+        // shows in its top bar. Selecting a row opens the same numbers on the right, editable.
+        PlayerList.Dock = DockStyle.Fill;
+        PlayerList.View = View.Details;
+        PlayerList.FullRowSelect = true;
+        PlayerList.HideSelection = false;
+        PlayerList.MultiSelect = false;
+        PlayerList.Columns.Add(I18n.T("Player"), S(70));
+        foreach (var key in Player.ResourceKeys)
+        {
+            // Gold and the total reach eight digits, so those two columns are made wider than the rest.
+            PlayerList.Columns.Add(ResourceLabel(key), key == "gold" ? S(80) : S(58));
+        }
+        PlayerList.Columns.Add(I18n.T("Total"), S(82));
+        PlayerColumnTitles = PlayerList.Columns.Cast<ColumnHeader>().Select(c => c.Text).ToArray();
+        PlayerList.ColumnClick += (_, e) => SortPlayerColumn(e.Column);
+        PlayerList.SelectedIndexChanged += (_, _) =>
+            ShowPlayer(PlayerList.SelectedItems.Count > 0 ? PlayerList.SelectedItems[0].Tag as Player : null);
         BtnFactionAll.Text = I18n.T("Select all");
         BtnFactionNone.Text = I18n.T("Clear");
         BtnFactionAll.Click += (_, _) => SetAllFactions(true);
@@ -259,7 +288,10 @@ public class MainForm : Form
         townPage.Controls.Add(TownList);
         ListTabs.TabPages.Add(heroPage);
         ListTabs.TabPages.Add(townPage);
-        ListTabs.SelectedIndexChanged += (_, _) => ShowListSide(ListTabs.SelectedIndex == 0);
+        var playerPage = new TabPage(I18n.T("Players"));
+        playerPage.Controls.Add(PlayerList);
+        ListTabs.TabPages.Add(playerPage);
+        ListTabs.SelectedIndexChanged += (_, _) => ShowListSide(ListTabs.SelectedIndex);
 
         var split = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1000, 600) };
         MainSplit = split;
@@ -282,9 +314,11 @@ public class MainForm : Form
         split.Panel2.Padding = new Padding(S(8));
         split.Panel2.Controls.Add(Tabs);
         split.Panel2.Controls.Add(TownTabs);
+        split.Panel2.Controls.Add(PlayerTabs);
 
         BuildProfileTab(); BuildStatsTab(); BuildSkillsTab(); BuildArmyTab();
         BuildEquipmentTab(); BuildInventoryTab(); BuildSpellsTab(); BuildTownTabs();
+        BuildPlayerTabs();
         HeroArmy.OnCommit = CommitHero;
         TownArmy.OnCommit = CommitTown;
 
@@ -1269,13 +1303,199 @@ public class MainForm : Form
         if (TownList.ListViewItemSorter != null) TownList.Sort();
     }
 
-    // ---------------- faction filter ----------------
+    // ---------------- players, the third list ----------------
+
+    /// <summary>Column and row labels for the seven amounts. The names live in the translation file;
+    /// these are the words the game itself uses in its resource bar.</summary>
+    private static string ResourceLabel(string key) => key switch
+    {
+        "wood" => I18n.T("Wood"),
+        "mercury" => I18n.T("Mercury"),
+        "ore" => I18n.T("Ore"),
+        "sulfur" => I18n.T("Sulfur"),
+        "crystal" => I18n.T("Crystal"),
+        "gems" => I18n.T("Gems"),
+        "gold" => I18n.T("Gold"),
+        _ => key,
+    };
+
+    private void BuildPlayerTabs()
+    {
+        var page = new TabPage(I18n.T("Resources")) { Padding = new Padding(S(10)) };
+        var grid = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        AddRow(grid, 0, I18n.T("Player"), PlayerName);
+        for (int i = 0; i < Player.ResourceKeys.Length; i++)
+        {
+            int idx = i;
+            // The same limits the reader uses to recognise a resource block: a value outside them
+            // would be written correctly but not found again when the file is opened.
+            var num = new NumericUpDown
+            {
+                Minimum = 0,
+                Maximum = idx == 6 ? 20000000 : 65535,
+                Width = S(150),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left,
+            };
+            num.ValueChanged += (_, _) =>
+            {
+                if (Loading || CurrentPlayer == null) return;
+                CurrentPlayer.Set(idx, (int)num.Value);
+                CommitPlayer();
+            };
+            PlayerNums.Add(num);
+            AddRow(grid, i + 1, ResourceLabel(Player.ResourceKeys[i]), num);
+        }
+        var note = new Label
+        {
+            Text = I18n.T("The savegame does not store player names, so players are shown by their number in the game."),
+            AutoSize = true,
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(S(2), S(10), S(2), S(2)),
+        };
+        grid.Controls.Add(note, 0, Player.ResourceKeys.Length + 1);
+        grid.SetColumnSpan(note, 2);
+        page.Controls.Add(grid);
+        PlayerTabs.TabPages.Add(page);
+    }
+
+    private void PopulatePlayerList()
+    {
+        PlayerList.BeginUpdate();
+        PlayerList.Items.Clear();
+        if (Sf == null) { PlayerList.EndUpdate(); return; }
+        foreach (var p in Sf.Players)
+        {
+            var item = new ListViewItem(p.Index.ToString(CultureInfo.InvariantCulture)) { Tag = p };
+            foreach (var v in p.Values) item.SubItems.Add(v.ToString(CultureInfo.InvariantCulture));
+            item.SubItems.Add(p.Total().ToString(CultureInfo.InvariantCulture));
+            if (p.IsChanged()) item.BackColor = Color.LightYellow;
+            PlayerList.Items.Add(item);
+        }
+        PlayerList.EndUpdate();
+        if (PlayerList.ListViewItemSorter != null) PlayerList.Sort();
+    }
+
+    private void ShowPlayer(Player? player)
+    {
+        CurrentPlayer = player;
+        Loading = true;
+        try
+        {
+            if (player == null)
+            {
+                PlayerName.Text = "";
+                foreach (var n in PlayerNums) n.Value = 0;
+                return;
+            }
+            PlayerName.Text = player.Name;
+            for (int i = 0; i < PlayerNums.Count && i < Player.Count; i++)
+                PlayerNums[i].Value = Clamp(PlayerNums[i], player.Values[i]);
+        }
+        finally { Loading = false; }
+    }
+
+    private void CommitPlayer()
+    {
+        var p = CurrentPlayer;
+        if (p == null || Loading) return;
+        foreach (ListViewItem item in PlayerList.Items)
+            if (ReferenceEquals(item.Tag, p))
+                item.BackColor = p.IsChanged() ? Color.LightYellow : SystemColors.Window;
+        Unsaved = true;
+        StatusLabel.Text = I18n.TF("Changes pending for {0}", p.Name);
+    }
+
+    private void SortPlayerColumn(int column)
+    {
+        if (PlayerSortColumn == column) PlayerSortAscending = !PlayerSortAscending;
+        else { PlayerSortColumn = column; PlayerSortAscending = true; }
+        for (int i = 0; i < PlayerList.Columns.Count; i++)
+            PlayerList.Columns[i].Text = i == column
+                ? PlayerColumnTitles[i] + (PlayerSortAscending ? " ▲" : " ▼") : PlayerColumnTitles[i];
+        PlayerList.ListViewItemSorter = new ColumnComparer(column, PlayerSortAscending);
+        PlayerList.Sort();
+    }
+
+    /// <summary>Test hook: switches the left list and selects one row in it. The tab strip keeps no
+    /// selection while the form is hidden, so the switch is reported to make a silent failure visible.</summary>
+    public string TestSelectListRow(int list, int row)
+    {
+        if (list < 0 || list >= ListTabs.TabPages.Count) return "error: no such list";
+        if (ListTabs.SelectedIndex != list) ListTabs.SelectedIndex = list;
+        var lv = list == 0 ? HeroList : list == 1 ? TownList : PlayerList;
+        if (row < 0 || row >= lv.Items.Count) return "error: no such row, selected=" + ListTabs.SelectedIndex;
+        // Clicking the tab is what swaps the detail side; while the form is hidden that click event does
+        // not come, so the swap is done here to keep the picture the same as what the user sees.
+        ShowListSide(list);
+        // A list that was never shown does not raise its selection event, so the row is opened here
+        // the same way the other test hooks do it.
+        lv.Items[row].Selected = true;
+        if (list == 0) ShowHero(lv.Items[row].Tag as Hero);
+        else if (list == 1) ShowTown(lv.Items[row].Tag as Town);
+        else ShowPlayer(lv.Items[row].Tag as Player);
+        return "selected=" + ListTabs.SelectedIndex + " rows=" + lv.Items.Count;
+    }
+
+    /// <summary>Test hook: which of the three lists is showing and what it holds.</summary>
+    public string TestListState() =>
+        "list=" + ListTabs.SelectedIndex + " heroes=" + HeroList.Items.Count +
+        " towns=" + TownList.Items.Count + " players=" + PlayerList.Items.Count +
+        " playerShown=" + (CurrentPlayer == null ? "-" : CurrentPlayer.Index.ToString()) +
+        " side=" + Tabs.Visible + "/" + TownTabs.Visible + "/" + PlayerTabs.Visible;
+
+    /// <summary>Test hook: what the resource reader found, one line per player.</summary>
+    public string TestPlayers()
+    {
+        if (Sf == null) return "error: no savegame loaded";
+        var lines = new List<string>();
+        foreach (var p in Sf.Players)
+            lines.Add($"player {p.Index} @{p.Offset:X} " + string.Join(",", p.Values));
+        return "count=" + Sf.Players.Count + "\n" + string.Join("\n", lines);
+    }
+
+    /// <summary>Test hook: "index:key=value", driven through the same boxes a user types in.</summary>
+    public string TestEditPlayer(string spec)
+    {
+        if (Sf == null) return "error: no savegame loaded";
+        var bits = spec.Split(':', 2);
+        var pair = bits.Length > 1 ? bits[1].Split('=', 2) : Array.Empty<string>();
+        if (bits.Length != 2 || pair.Length != 2 || !int.TryParse(bits[0], out int index))
+            return "error: expected index:key=value";
+        int at = Array.IndexOf(Player.ResourceKeys, pair[0].Trim().ToLowerInvariant());
+        if (at < 0) return "error: unknown resource " + pair[0];
+        if (!decimal.TryParse(pair[1], NumberStyles.Any, CultureInfo.InvariantCulture, out decimal want))
+            return "error: not a number " + pair[1];
+        if (index < 1 || index > PlayerList.Items.Count) return "error: no such player " + index;
+        TestSelectListRow(2, index - 1);
+        if (CurrentPlayer == null) return "error: player row not shown";
+        PlayerNums[at].Value = want;
+        return "ok: index=" + CurrentPlayer.Index + " values=" + string.Join(",", CurrentPlayer.Values) +
+            " unsaved=" + Unsaved;
+    }
+
+    /// <summary>Test hook: writes through the normal save path, then reads the new file back.</summary>
+    public string TestSaveAndReplay(string path)
+    {
+        if (Sf == null) return "error: no savegame loaded";
+        if (!WriteTo(path)) return "error: write failed";
+        var again = new Savefile(path);
+        var lines = new List<string>();
+        foreach (var p in again.Players) lines.Add("player " + p.Index + " " + string.Join(",", p.Values));
+        return "reloaded players=" + again.Players.Count +
+            " heroes=" + again.Heroes.Count + " towns=" + again.Towns.Count + "\n" + string.Join("\n", lines);
+    }
 
     /// <summary>The tab page that is not showing already hides its list, so the only things a switch has
-    /// to move are the detail side on the right and the faction list, which both follow the selected tab.</summary>
-    private void ShowListSide(bool heroes)
+    /// to move are the detail side on the right and the faction list, which both follow the selected tab.
+    /// The detail side has one panel per kind of row: hero, town, player.</summary>
+    private void ShowListSide(int mode)
     {
-        Tabs.Visible = heroes; TownTabs.Visible = !heroes;
+        Tabs.Visible = mode == 0;
+        TownTabs.Visible = mode == 1;
+        PlayerTabs.Visible = mode == 2;
+        if (mode != 2) ShowPlayer(null);
         RebuildFactionFilter();
     }
     private void OnHeroColumnClick(int column)
@@ -1297,6 +1517,8 @@ public class MainForm : Form
         for (int i = 0; i < column; i++) x += list.Columns[i].Width;
         FactionDrop.Show(list.PointToScreen(new Point(x, 0)));
     }
+
+    // ---------------- faction filter ----------------
 
     /// <summary>Rebuild the checkbox list from the factions present in the current list mode.</summary>
     private void RebuildFactionFilter()
@@ -2215,7 +2437,8 @@ public class MainForm : Form
     {
         TbSave.Enabled = TbSaveAs.Enabled = !empty;
         Tabs.Enabled = TownTabs.Enabled = !empty;
-        HeroList.Enabled = TownList.Enabled = ListTabs.Enabled = !empty;
+        PlayerTabs.Enabled = !empty;
+        HeroList.Enabled = TownList.Enabled = PlayerList.Enabled = ListTabs.Enabled = !empty;
         if (empty)
         {
             MapNameLabel.Text = I18n.T("Map") + ":";
@@ -2257,6 +2480,7 @@ public class MainForm : Form
             RebuildFactionFilter();
             PopulateHeroList();
             PopulateTownList();
+            PopulatePlayerList();
             ShowTown(null);
             SetEmptyState(false);
             StatusLabel.Text = StatusLine(path);
@@ -2361,6 +2585,7 @@ public class MainForm : Form
             Text = AppTitle + " - " + Path.GetFileName(target);
             PopulateHeroList();
             PopulateTownList();
+            PopulatePlayerList();
             Unsaved = false;
             StatusLabel.Text = StatusLine(target) + (backup != null ? " (" + I18n.TF("backup: {0}", backup) + ")" : "");
             return true;
@@ -2427,6 +2652,7 @@ public class MainForm : Form
         }
         PopulateHeroList();
         PopulateTownList();
+        PopulatePlayerList();
         if (!WriteTo(target)) throw new InvalidOperationException("save failed");
     }
 

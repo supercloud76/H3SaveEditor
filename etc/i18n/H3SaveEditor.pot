@@ -122,6 +122,9 @@ msgstr ""
 msgid "Compressed file ended before the end-of-stream marker was reached"
 msgstr ""
 
+msgid "Crystal"
+msgstr ""
+
 msgid "Defense"
 msgstr ""
 
@@ -168,6 +171,12 @@ msgid "Game version"
 msgstr ""
 
 msgid "Garrison"
+msgstr ""
+
+msgid "Gems"
+msgstr ""
+
+msgid "Gold"
 msgstr ""
 
 msgid "H3SaveEditor.cli - Heroes3 Savegame Editor (.NET port)."
@@ -226,6 +235,9 @@ msgid "Mana"
 msgstr ""
 
 msgid "Map"
+msgstr ""
+
+msgid "Mercury"
 msgstr ""
 
 msgid "Mounted files:"
@@ -291,7 +303,19 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
+msgid "Ore"
+msgstr ""
+
 msgid "Pick a building on the left to see what has to be built before it."
+msgstr ""
+
+msgid "Player"
+msgstr ""
+
+msgid "Player {0}"
+msgstr ""
+
+msgid "Players"
 msgstr ""
 
 msgid "Power"
@@ -307,6 +331,9 @@ msgid "Remove"
 msgstr ""
 
 msgid "Remove row"
+msgstr ""
+
+msgid "Resources"
 msgstr ""
 
 msgid "Right hand"
@@ -390,6 +417,9 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+msgid "Sulfur"
+msgstr ""
+
 msgid "Swap inventory"
 msgstr ""
 
@@ -402,6 +432,10 @@ msgstr ""
 msgid "Swap {0} with"
 msgstr ""
 
+msgid "The savegame does not store player names, so players are shown by"
+" their number in the game."
+msgstr ""
+
 msgid "This game version does not store town buildings in a readable form."
 msgstr ""
 
@@ -409,6 +443,9 @@ msgid "Tick a building to construct it, clear it to demolish. An upgrade"
 " replaces the stage below it. Missing prerequisites are built"
 " automatically; demolishing a building removes what needs it. Each"
 " building is indented under the one that has to be built first."
+msgstr ""
+
+msgid "Total"
 msgstr ""
 
 msgid "Town"
@@ -442,6 +479,9 @@ msgid "War machines"
 msgstr ""
 
 msgid "Weapon"
+msgstr ""
+
+msgid "Wood"
 msgstr ""
 
 msgid "Wrote {0} ({1} texts)"

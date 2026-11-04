@@ -120,6 +120,25 @@ static class Program
                             Diag("town-tree: " + line);
                 if (Environment.GetEnvironmentVariable("H3SED_EXIT_PROMPT") != null)
                     Diag("exit-prompt: " + form.TestExitPrompt());
+                // H3SED_SHOT_LIST=list,row shows one of the three lists with a row picked out.
+                var listShot = Environment.GetEnvironmentVariable("H3SED_SHOT_LIST");
+                if (!string.IsNullOrEmpty(listShot))
+                {
+                    // Both "2:0" and "2,0" name list 2 with row 0, so either separator is accepted.
+                    var lp = listShot.Split(new[] { ':', ',' }, 2);
+                    if (int.TryParse(lp[0], out int listIdx))
+                        Diag("shot-list: " + form.TestSelectListRow(listIdx,
+                            lp.Length > 1 && int.TryParse(lp[1], out int rowIdx) ? rowIdx : 0));
+                }
+                // Players: read them, edit one field, write, read the written file back.
+                if (Environment.GetEnvironmentVariable("H3SED_PLAYERS") != null)
+                    Diag("players:\n" + form.TestPlayers());
+                if (Environment.GetEnvironmentVariable("H3SED_LIST_STATE") != null)
+                    Diag("list-state: " + form.TestListState());
+                var playerEdit = Environment.GetEnvironmentVariable("H3SED_PLAYER_EDIT");
+                if (!string.IsNullOrEmpty(playerEdit)) Diag("player-edit: " + form.TestEditPlayer(playerEdit));
+                var playerSave = Environment.GetEnvironmentVariable("H3SED_PLAYER_SAVE");
+                if (!string.IsNullOrEmpty(playerSave)) Diag("player-save: " + form.TestSaveAndReplay(playerSave));
                 if (png != null)
                 {
                     // Real Show off-screen: hidden forms do not paint child controls into DrawToBitmap.
@@ -133,17 +152,32 @@ static class Program
                         if (sp.Length == 2 && int.TryParse(sp[0], out var w0) && int.TryParse(sp[1], out var h0)) { sw = w0; sh = h0; }
                     }
                     form.Bounds = new Rectangle(-32000, -32000, sw, sh);
-                    form.Show();
-                    for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(50); }
-                    if (Environment.GetEnvironmentVariable("H3SED_CLICK_DEBUG") != null)
-                        Console.Error.WriteLine("click: " + form.TestClickDebug());
-                    if (Environment.GetEnvironmentVariable("H3SED_DESC_DEBUG") != null)
-                        Console.Error.WriteLine("desc: " + form.TestDesc());
-                    using var bmp = new Bitmap(form.Width, form.Height);
-                    form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
-                    bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
-                    form.Close();
-                    Console.Error.WriteLine("screenshot: " + png + ", " + form.HeroList.Items.Count + " heroes listed");
+                    // The picture is taken from inside the real message loop, the way the program runs for the
+                    // user: showing the window and pumping by hand never gets the window painted here.
+                    using var shotTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+                    shotTimer.Tick += (_, _) =>
+                    {
+                        shotTimer.Stop();
+                        if (Environment.GetEnvironmentVariable("H3SED_CLICK_DEBUG") != null)
+                            Console.Error.WriteLine("click: " + form.TestClickDebug());
+                        if (Environment.GetEnvironmentVariable("H3SED_DESC_DEBUG") != null)
+                            Console.Error.WriteLine("desc: " + form.TestDesc());
+                        try
+                        {
+                            using var bmp = new Bitmap(form.Width, form.Height);
+                            form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
+                            bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                            Console.Error.WriteLine("screenshot: " + png + ", " + form.HeroList.Items.Count + " heroes listed");
+                        }
+                        catch (Exception e)
+                        {
+                            Console.Error.WriteLine("screenshot: FAILED " + e);
+                            Environment.ExitCode = 3;
+                        }
+                        form.Close();
+                    };
+                    shotTimer.Start();
+                    Application.Run(form);
                 }
                 else Console.Error.WriteLine("selftest: ok, " + form.HeroList.Items.Count + " heroes listed");
                 Environment.Exit(0);

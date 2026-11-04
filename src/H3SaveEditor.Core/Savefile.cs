@@ -17,6 +17,7 @@ public sealed class Savefile
     public DateTime Modified;
     public List<Hero> Heroes = new();
     public List<Town> Towns = new();
+    public List<Player> Players = new();
     public bool AbNewFormat;
 
     private static readonly Regex NameStripHero =
@@ -82,6 +83,7 @@ public sealed class Savefile
         MapData = new List<KeyValuePair<string, string>>();
         Heroes = new List<Hero>();
         Towns = new List<Town>();
+        Players = new List<Player>();
         DetectVersion();
         ParseMetadata();
         if (parse)
@@ -90,6 +92,7 @@ public sealed class Savefile
             PopulateTowns();
             ParseHeroes();
             LinkTownHeroes();
+            PopulatePlayers();
         }
         UpdateInfo();
     }
@@ -415,6 +418,78 @@ public sealed class Savefile
 
     // ---------------- write ----------------
 
+    // ---------------- players ----------------
+
+    /// <summary>Record strides seen in real saves, best first; a map written by a different engine
+    /// version packs its player records with a different stride.</summary>
+    private static readonly int[] PlayerStrides = { 149, 148, 150, 147, 151, 153, 145, 137 };
+
+    /// <summary>Locate the resource blocks of all players.
+    ///
+    /// The save has no index that names this array, so it is found by its shape: every player record
+    /// ends with filler (a long run of 0xFF in HotA saves, of 0x00 in the older ones) and the seven
+    /// resource numbers follow it immediately, then the next player's record starts exactly one
+    /// record later. So a candidate is any plausible block that sits right after such a filler run,
+    /// and the array is the longest chain of plausible blocks with a constant gap between them.
+    ///
+    /// Verified against the game's own numbers: the first block of the chain is the player shown in
+    /// the game's top bar, and building a hut between two saved days moves exactly the wood and gold
+    /// of that one player in the next day's file.</summary>
+    public void PopulatePlayers()
+    {
+        Players = new List<Player>();
+        var raw = Raw;
+        var starts = new List<int>();
+        int pos = 0;
+        while (pos < raw.Length - Player.BlockSize)
+        {
+            byte c = raw[pos];
+            int end = pos;
+            while (end < raw.Length && raw[end] == c) end++;
+            if (end - pos >= 40 && (c == 0x00 || c == 0xFF))
+                // A block can start a few bytes into the filler when the record has a short tail.
+                for (int off = end; off <= end + 3; off++)
+                    if (Player.ReadValues(raw, off, out _)) { starts.Add(off); break; }
+            pos = end;
+        }
+
+        (int Start, int Stride, int Rich, int Last, long Gold)? best = null, any = null;
+        foreach (int stride in PlayerStrides)
+        {
+            foreach (int start in starts)
+            {
+                int rich = 0, last = -1, n = 0;
+                long gold = 0;
+                while (n < 16 && Player.ReadValues(raw, start + stride * n, out var v))
+                {
+                    bool nonZero = false;
+                    foreach (var x in v) if (x != 0) { nonZero = true; break; }
+                    if (v[6] >= 1000) rich++;
+                    if (nonZero) last = n;
+                    gold += v[6];
+                    n++;
+                }
+                if (rich == 0) continue;
+                var cand = (start, stride, rich, last, gold);
+                if (best == null || cand.Item3 > best.Value.Item3 ||
+                    (cand.Item3 == best.Value.Item3 && cand.Item5 > best.Value.Item5)) best = cand;
+                if (any == null) any = cand;
+            }
+            // Two players with real gold is the mark of a genuine array; anything less is only used
+            // if no stride produced one, so a small map with one player still works.
+            if (best != null && best.Value.Item3 >= 2) break;
+        }
+        var chosen = best is { Item3: >= 2 } ? best : any;
+        if (chosen == null) return;
+        for (int i = 0; i <= chosen.Value.Item4; i++)
+        {
+            if (!Player.ReadValues(raw, chosen.Value.Start + chosen.Value.Item2 * i, out var values)) break;
+            var player = new Player { Index = i + 1, Offset = chosen.Value.Start + chosen.Value.Item2 * i, Values = values };
+            player.MarkSaved();
+            Players.Add(player);
+        }
+    }
+
     public void Patch(byte[] bytes, int spanStart, int spanEnd)
     {
         if (bytes == null || bytes.Length == 0 || spanEnd <= spanStart) return;
@@ -433,6 +508,9 @@ public sealed class Savefile
         foreach (var hero in Heroes) Patch(hero.Bytes, hero.SpanStart, hero.SpanEnd);
         foreach (var town in Towns) if (town.IsChanged()) town.Serialize();
         foreach (var town in Towns) Patch(town.Bytes, town.SpanStart, town.SpanEnd);
+        // Last, and written straight into Raw: a resource block sits outside every hero and town
+        // record, so patching those first cannot move or overwrite it.
+        foreach (var player in Players) if (player.IsChanged()) player.ApplyTo(Raw);
     }
 
     public void Write(string? filename = null)
@@ -445,6 +523,7 @@ public sealed class Savefile
         UpdateInfo(filename);
         foreach (var hero in Heroes) if (hero.IsPatched(Raw)) hero.MarkSaved();
         foreach (var town in Towns) if (town.IsPatched(Raw)) town.MarkSaved();
+        foreach (var player in Players) if (player.IsPatched(Raw)) player.MarkSaved();
     }
 
     public void WriteRanges(IEnumerable<(int Start, int End)> spans, string? filename = null)

@@ -69,9 +69,14 @@ unicode_escape 反转义，那样中文会变乱码。
                                 勾一个建筑写盘、只勾前置、点选节点、取因果图数据，值写成
                                 「城镇序号:建筑位号」，要跑多条就用分号隔开
     H3SED_TOWN_DUMP=1           打印当前城镇读到的建筑掩码等原始数据
+    H3SED_PLAYERS=1             打印读到的每个玩家的七项资源与它们的偏移
+    H3SED_LIST_STATE=1          打印当前显示哪张列表、各列表行数、右侧面板状态
+    H3SED_PLAYER_EDIT=i:key=v   通过资源页的数值框改第 i 个玩家的一项资源，key 用 gold 这类英文键名
+    H3SED_PLAYER_SAVE=path      走正常保存路径写一份，再读回来打印玩家数、英雄数、城镇数
     H3SED_EXIT_PROMPT=1         退出保护：有改动时必须拦住关闭并给出提示文本，没有改动时放行
     H3SED_SHOT_TAB=N  _HERO=N  _TOWN=N  _SORT=N  _FACTION=阵营名  _SIZE=宽x高
                                 指定截图的页签、选中第几个英雄或城镇、按哪列排、只留某阵营、窗口尺寸
+    H3SED_SHOT_LIST=列表,行     切到左边第几张列表（0 英雄 1 城镇 2 阵营）并选中某行，右侧面板跟着切
     H3SED_SHOT_GRAPH=路径,宽,高,横滚,纵滚
                                 把因果图单独画进一个文件，能看到拖过滚动条之后的效果
     H3SED_SETTINGS_PATH=path    换配置文件位置
@@ -84,6 +89,13 @@ unicode_escape 反转义，那样中文会变乱码。
 测试里直接调方法；ToolStripItem 的 PerformClick 能触发，菜单测试可用；不弹 MessageBox，
 最后一次提示存在字段里供断言；--settings-test 和 --screenshot 在没有交互桌面的环境会卡住。
 
+2026-11-04 修正了 --screenshot：以前是 Show() 之后手动跑 20 轮 Application.DoEvents() 再
+DrawToBitmap，在这台机器上 Show() 从不返回（窗口已经创建，UI 线程停在等消息），一次图都出不来。
+现在是 Application.Run(form) 加一个一次性 Timer，到点取图再关窗，走的正是用户实际运行那条路径，
+十几秒内出图并以退出码 0 结束。--settings-test 在没有交互桌面的环境仍会卡住，那一条靠本机启动核对。
+另外 Control.Visible 在窗口隐藏期间读出来恒为 False（它还带上父链的可见性），所以「哪块面板真的在显示」
+要用 H3SED_SHOT_LIST 出的图来看，断言里不要去看 Visible。
+
 ## 回归
 
 自动化脚本在开发工作目录的 work\ 下（不在本仓库），入口是 work\reg_all.py，一次跑完
@@ -92,6 +104,7 @@ unicode_escape 反转义，那样中文会变乱码。
     verify_final_run.py   驱动全部英雄编辑器加城镇各页与建筑页，写盘后读回比对
     verify_geom_run.py    建筑因果图的 9 个几何用例
     batch_verify.py       跟 Python 版逐字段比对一整个目录的存档
+    verify_players.py     阵营页：读 13.GM1 八个玩家资源，改一项写盘再读回，只许那一个数变
     poempty.py            数 .po 里的空译文
     po_names_audit.py     po 与 names、Python 版三方译名对照
     chk_names.py          names 里建筑名是否齐全
@@ -104,6 +117,15 @@ I:\games\Heroes3\Games 根目录 12 个存档和 test_town 12 个存档逐字段
 CLI 的 info、export（csv、html、json、yaml、带 -s）、langs、dump、set 全部 rc=0 且
 没有告警行；set attack=25 之后重新读回，整份存档只有那个英雄的两个攻击力字段变化；
 i18n extract 出来的 pot 与仓库里的一致；zh-cn.po 空译文 0；names 缺的建筑名 0 条。
+
+最近一次全量结果（2026-11-04，加了阵营页之后）：编译 0 警告 0 错误；五组界面回归
+verify_final 9 例、geom 27 例、chain 4 例、grey 2 例、player-resources 9 例全部 rc=0 且 bad=0；
+batch_verify 对 I:\games\Heroes3\Games 下的存档逐字段比对全部 OK；CLI 的 info、export
+（csv、html、json、yaml、带 -s）、langs、dump、set 全部 rc=0 无告警；set attack=25 后重新读回
+只有那个英雄的两个攻击力字段变化；pot 与仓库一致，空译文 0，names 缺名 0。阵营页九个用例是：
+读 13.GM1 得到八个玩家、玩家 1 的七项与游戏顶栏完全一致、数值都在合理范围、选中一行后列表状态
+正确、通过数值框改黄金再写盘读回只有那一个数变化、写出的文件解压后长度与原文件一致（存档本身是
+gzip，压缩后的字节数本来就会变，只能比解压后的长度）。界面用 H3SED_SHOT_LIST=2,0 出的图核对过。
 
 ## 两个编号坑
 

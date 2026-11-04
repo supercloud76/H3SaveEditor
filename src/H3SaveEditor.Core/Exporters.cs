@@ -64,10 +64,19 @@ public static class Exporters
                 ["path"] = sf.Filename, ["size"] = sf.Size,
                 ["modified"] = sf.Modified.ToString("yyyy-MM-ddTHH:mm:ss"),
                 ["hero_count"] = sf.Heroes.Count,
+                ["player_count"] = sf.Players.Count,
             },
             ["map"] = MapJson(sf),
             ["heroes"] = ToArray(SortedHeroes(sf), HeroJson),
+            ["players"] = ToArray(sf.Players, PlayerJson),
         };
+    }
+
+    private static JsonObject PlayerJson(Player p)
+    {
+        var o = new JsonObject { ["index"] = p.Index };
+        for (int i = 0; i < Player.ResourceKeys.Length; i++) o[Player.ResourceKeys[i]] = p.Values[i];
+        return o;
     }
 
     private static JsonObject MapJson(Savefile sf)

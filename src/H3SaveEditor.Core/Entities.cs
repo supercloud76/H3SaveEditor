@@ -503,3 +503,71 @@ public sealed class Town : NamedEntity
     }
 }
 
+/// <summary>One player's resources: the seven amounts the game shows in its top bar, in that order
+/// (wood, mercury, ore, sulfur, crystal, gems, gold). The save keeps them as seven little-endian
+/// dwords, one block per player, packed in a fixed-size record; the players follow each other in
+/// game order, so the whole set is found by locating one block and stepping by the record size.
+/// A player is never renamed or reordered here, so the list index is the number the game shows.</summary>
+public sealed class Player
+{
+    public const int Count = 7;
+    public const int BlockSize = 4 * Count;
+
+    /// <summary>Field names in save order; the GUI uses them to build labels and editors.</summary>
+    public static readonly string[] ResourceKeys = { "wood", "mercury", "ore", "sulfur", "crystal", "gems", "gold" };
+
+    public int Index;                       // 1-based number, as in the game
+    public int Offset;                      // where the seven dwords sit in the uncompressed save body
+    public int[] Values = new int[Count];
+
+    private int[] Original = new int[Count];
+
+    public string Name => I18n.TF("Player {0}", Index);
+    public int[] Clone() => (int[])Values.Clone();
+    public void MarkSaved() => Original = Clone();
+    public bool IsChanged() => !Values.SequenceEqual(Original);
+    public long Total() { long t = 0; foreach (var v in Values) t += v; return t; }
+
+    public void Set(int i, int value)
+    {
+        if (i < 0 || i >= Count) return;
+        Values[i] = Math.Clamp(value, 0, int.MaxValue);
+    }
+
+    /// <summary>Reads and validates one block: the six minerals are kept small and gold stays in the
+    /// range a game reaches, which is what tells a real block from seven numbers that merely look
+    /// like one. Round multiples of 65536 are the mark of a block read at a wrong alignment.</summary>
+    public static bool ReadValues(byte[] raw, int offset, out int[] values)
+    {
+        values = Array.Empty<int>();
+        if (offset < 0 || offset + BlockSize > raw.Length) return false;
+        var v = new int[Count];
+        for (int i = 0; i < Count; i++)
+        {
+            uint u = 0;
+            for (int b = 0; b < 4; b++) u |= (uint)raw[offset + i * 4 + b] << (8 * b);
+            v[i] = (int)u;
+        }
+        if (v[6] > 20000000) return false;
+        for (int i = 0; i < 6; i++) if (v[i] > 65535) return false;
+        if (v[6] != 0 && v[6] % 65536 == 0) return false;
+        values = v;
+        return true;
+    }
+
+    public void ApplyTo(byte[] raw)
+    {
+        for (int i = 0; i < Count; i++)
+        {
+            var bytes = ByteUtil.ItoBytes((uint)Values[i], 4);
+            Array.Copy(bytes, 0, raw, Offset + i * 4, 4);
+        }
+    }
+
+    public bool IsPatched(byte[] raw)
+    {
+        if (!ReadValues(raw, Offset, out var v)) return false;
+        return v.SequenceEqual(Values);
+    }
+}
+

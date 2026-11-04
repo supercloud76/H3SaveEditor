@@ -119,6 +119,9 @@ msgstr "披风"
 msgid "Compressed file ended before the end-of-stream marker was reached"
 msgstr "压缩文件在流结束标记之前就已结束"
 
+msgid "Crystal"
+msgstr "水晶"
+
 msgid "Defense"
 msgstr "防御"
 
@@ -166,6 +169,12 @@ msgstr "游戏版本"
 
 msgid "Garrison"
 msgstr "驻军"
+
+msgid "Gems"
+msgstr "宝石"
+
+msgid "Gold"
+msgstr "黄金"
 
 msgid "H3SaveEditor.cli - Heroes3 Savegame Editor (.NET port)."
 msgstr "H3SaveEditor.cli - 《英雄无敌3》存档编辑器（.NET 移植版）。"
@@ -224,6 +233,9 @@ msgstr "魔力"
 
 msgid "Map"
 msgstr "地图"
+
+msgid "Mercury"
+msgstr "水银"
 
 msgid "Mounted files:"
 msgstr "已挂载的文件："
@@ -288,8 +300,20 @@ msgstr "打开..."
 msgid "Options"
 msgstr "选项"
 
+msgid "Ore"
+msgstr "矿石"
+
 msgid "Pick a building on the left to see what has to be built before it."
 msgstr "在左边选中一座建筑，这里会画出在建它之前必须先建哪些。"
+
+msgid "Player"
+msgstr "玩家"
+
+msgid "Player {0}"
+msgstr "玩家 {0}"
+
+msgid "Players"
+msgstr "阵营"
 
 msgid "Power"
 msgstr "力量"
@@ -305,6 +329,9 @@ msgstr "移除"
 
 msgid "Remove row"
 msgstr "删除该行"
+
+msgid "Resources"
+msgstr "资源"
 
 msgid "Right hand"
 msgstr "右手"
@@ -387,6 +414,9 @@ msgstr "属性"
 msgid "Status"
 msgstr "状态"
 
+msgid "Sulfur"
+msgstr "硫磺"
+
 msgid "Swap inventory"
 msgstr "交换背包"
 
@@ -399,6 +429,10 @@ msgstr "交换 {0}"
 msgid "Swap {0} with"
 msgstr "交换 {0} 与"
 
+msgid "The savegame does not store player names, so players are shown by"
+" their number in the game."
+msgstr "存档中没有保存玩家名称，因此按游戏中玩家的编号显示。"
+
 msgid "This game version does not store town buildings in a readable form."
 msgstr "这个游戏版本没有把城镇建筑保存成可读取的形式。"
 
@@ -408,6 +442,9 @@ msgid "Tick a building to construct it, clear it to demolish. An upgrade"
 " building is indented under the one that has to be built first."
 msgstr "勾选一座建筑即建造，取消勾选即拆除。升级会顶掉它下面那一级。缺少的前置会自动补建；拆除一座建筑时，依赖它的建筑会一并拆除。树里每座建筑列在必"
 "须先建的那座下面一级。"
+
+msgid "Total"
+msgstr "合计"
 
 msgid "Town"
 msgstr "城镇"
@@ -441,6 +478,9 @@ msgstr "战争机器"
 
 msgid "Weapon"
 msgstr "武器"
+
+msgid "Wood"
+msgstr "木材"
 
 msgid "Wrote {0} ({1} texts)"
 msgstr "已写入 {0}（{1} 条文本）"
