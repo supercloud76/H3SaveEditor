@@ -65,6 +65,9 @@ msgstr ""
 msgid "Attack"
 msgstr ""
 
+msgid "Author: {0}"
+msgstr ""
+
 msgid "Available languages:"
 msgstr ""
 
@@ -87,9 +90,6 @@ msgid "Buildings"
 msgstr ""
 
 msgid "Buildings of this town"
-msgstr ""
-
-msgid "C# and .NET rewrite of the Python editor h3sed."
 msgstr ""
 
 msgid "Cannot equip {0}"
@@ -251,6 +251,9 @@ msgid "Map"
 msgstr ""
 
 msgid "Mercury"
+msgstr ""
+
+msgid "Modified from the implementation at {0}."
 msgstr ""
 
 msgid "Mounted files:"

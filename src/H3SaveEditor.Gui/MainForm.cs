@@ -470,6 +470,10 @@ public class MainForm : Form
         return info[..plus] + " (" + (sha.Length > 8 ? sha[..8] : sha) + ")";
     }
 
+    /// <summary>The program this one was modified from. The address is shown in the About box and is
+    /// clickable there; the two translations of that line must keep the {0} placeholder.</summary>
+    internal const string UpstreamUrl = "https://github.com/suurjaak/h3sed";
+
     /// <summary>What the About box says. Kept apart from the dialog so the dialog and the test hook
     /// cannot drift apart, and so a missing translation shows up in a log file.</summary>
     private static List<string> AboutText()
@@ -480,7 +484,8 @@ public class MainForm : Form
             I18n.T("Version") + ": " + VersionText(),
             "",
             I18n.T("Edit heroes, towns and player resources in Heroes 3 and HotA savegames."),
-            I18n.T("C# and .NET rewrite of the Python editor h3sed."),
+            I18n.TF("Modified from the implementation at {0}.", UpstreamUrl),
+            I18n.TF("Author: {0}", "supercloud"),
             "",
             // The rest is technical and stays the same in every language: these are the lines to paste
             // into a bug report when the interface text or a translated name looks wrong. The runtime
@@ -497,6 +502,20 @@ public class MainForm : Form
             lines.Add("  " + (rel.StartsWith("..", StringComparison.Ordinal) ? path : rel));
         }
         return lines;
+    }
+
+    /// <summary>Opens the browser on a link from the About box. Someone clicks it to go read something,
+    /// so a machine without a browser association must not take the dialog down with it.</summary>
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            // The full address is printed on the same line, so the click is only a shortcut.
+        }
     }
 
     /// <summary>Builds the About box. Separate from ShowAbout so a test run can draw it without waiting
@@ -530,12 +549,18 @@ public class MainForm : Form
         foreach (var line in AboutText())
         {
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var label = new Label
+            // A line carrying the upstream address becomes a link: reading an address off the screen and
+            // opening it are different things, and selecting text out of a label is a nuisance.
+            int at = line.IndexOf(UpstreamUrl, StringComparison.Ordinal);
+            Control label = at >= 0
+                ? new LinkLabel { AutoSize = true, Text = line, LinkArea = new LinkArea(at, UpstreamUrl.Length) }
+                : new Label { AutoSize = true, Text = line.Length == 0 ? " " : line };
+            if (label is LinkLabel link)
             {
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, S(2)),
-                Text = line.Length == 0 ? " " : line,
-            };
+                string target = UpstreamUrl;
+                link.LinkClicked += (_, _) => OpenUrl(target);
+            }
+            label.Margin = new Padding(0, 0, 0, S(2));
             if (first) label.Font = new Font(Font.FontFamily, Font.Size * 1.35f, FontStyle.Bold);
             grid.Controls.Add(label);
             first = false;

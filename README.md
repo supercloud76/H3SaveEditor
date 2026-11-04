@@ -1,7 +1,8 @@
 # h3sed-cs
 
-《英雄无敌3》存档编辑器 h3sed 的 C# (.NET) 移植，只做 Windows 版。解析与写回跟 Python 原版
-逐字段、逐字节一致；界面用 WinForms，控件尺寸一律按显示器 DPI 相对计算。
+《英雄无敌3》存档编辑器 h3sed 的 C# (.NET) 移植，只做 Windows 版。h3sed 的原版实现见
+https://github.com/suurjaak/h3sed （作者 supercloud），本程序是参考它的实现修改而来的。
+解析与写回跟 Python 原版逐字段、逐字节一致；界面用 WinForms，控件尺寸一律按显示器 DPI 相对计算。
 
 发行出来的可执行文件叫 H3SaveEditor.exe（图形界面）和 H3SaveEditor.cli.exe（命令行）。
 

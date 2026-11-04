@@ -62,6 +62,9 @@ msgstr "组装 {0}"
 msgid "Attack"
 msgstr "攻击"
 
+msgid "Author: {0}"
+msgstr "作者：{0}"
+
 msgid "Available languages:"
 msgstr "可用语言："
 
@@ -85,9 +88,6 @@ msgstr "建筑"
 
 msgid "Buildings of this town"
 msgstr "本城镇的建筑"
-
-msgid "C# and .NET rewrite of the Python editor h3sed."
-msgstr "用 C#/.NET 重写自 Python 版 h3sed。"
 
 msgid "Cannot equip {0}"
 msgstr "无法装备 {0}"
@@ -249,6 +249,9 @@ msgstr "地图"
 
 msgid "Mercury"
 msgstr "水银"
+
+msgid "Modified from the implementation at {0}."
+msgstr "本程序参考 {0} 的实现修改而来。"
 
 msgid "Mounted files:"
 msgstr "已挂载的文件："
