@@ -1319,23 +1319,38 @@ public class MainForm : Form
         _ => key,
     };
 
-    /// <summary>The colours the game gives its players, in player order: the save stores no colour, player 1
-    /// is always red, player 2 blue, and so on. The values match the game's palette closely rather than
-    /// exactly. Player 7 is white and player 8 black there, which would read badly on a white list, so a
-    /// mid grey and near-black stand in for those two.</summary>
-    static readonly Color[] PlayerColors =
+    /// <summary>The colours of the player slots, keyed by the names the game's own table uses. The save holds
+    /// no colour: a player's colour follows the slot, and the same table (player_factions in the version
+    /// data) is what shows a hero's owner as 红色 玩家, so this list and the hero list agree with each other.
+    /// The RGB values are close to the game's palette, but they were not read out of it.</summary>
+    static readonly Dictionary<string, Color> PlayerColors = new()
     {
-        Color.FromArgb(216, 0, 0),      // player 1: red
-        Color.FromArgb(0, 0, 216),      // player 2: blue
-        Color.FromArgb(198, 148, 84),   // player 3: tan
-        Color.FromArgb(150, 0, 160),    // player 4: purple
-        Color.FromArgb(0, 150, 0),      // player 5: green
-        Color.FromArgb(232, 140, 0),    // player 6: orange
-        Color.FromArgb(130, 130, 130),  // player 7: white in the game, grey to stay readable
-        Color.FromArgb(40, 40, 40),     // player 8: black in the game, near-black to stay readable
+        ["Red"] = Color.FromArgb(216, 0, 0),
+        ["Blue"] = Color.FromArgb(0, 0, 216),
+        ["Tan"] = Color.FromArgb(198, 148, 84),
+        ["Green"] = Color.FromArgb(0, 150, 0),
+        ["Orange"] = Color.FromArgb(232, 140, 0),
+        ["Purple"] = Color.FromArgb(150, 0, 160),
+        ["Teal"] = Color.FromArgb(0, 150, 150),
+        ["Pink"] = Color.FromArgb(226, 120, 160),
     };
 
-    static Color PlayerColor(int index) => PlayerColors[(Math.Max(1, index) - 1) % PlayerColors.Length];
+    /// <summary>The colour name a player slot has in the data, empty when the table has no entry for that
+    /// slot, which happens on a map with more players than the version describes.</summary>
+    string PlayerColorKey(int index) =>
+        Sf != null && Sf.V.PlayerFactions.TryGetValue(index - 1, out var key) ? key : "";
+
+    string PlayerColorName(int index)
+    {
+        var key = PlayerColorKey(index);
+        return key.Length == 0 ? "" : I18n.TC("faction", key);
+    }
+
+    Color PlayerTextColor(int index)
+    {
+        var key = PlayerColorKey(index);
+        return key.Length > 0 && PlayerColors.TryGetValue(key, out var c) ? c : SystemColors.WindowText;
+    }
 
     private void BuildPlayerTabs()
     {
@@ -1367,8 +1382,11 @@ public class MainForm : Form
         }
         var note = new Label
         {
-            Text = I18n.T("The savegame does not store player names, so players are shown by their number in the game."),
+            Text = I18n.T("The savegame does not store player names, so the list uses the colour the game gives each player; the number is shown on the right."),
             AutoSize = true,
+            // The side panel is narrower than this sentence, so the label wraps instead of running past the
+            // edge: a width limit plus AutoSize makes it grow downwards.
+            MaximumSize = new Size(S(300), 0),
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(S(2), S(10), S(2), S(2)),
         };
@@ -1385,10 +1403,13 @@ public class MainForm : Form
         if (Sf == null) { PlayerList.EndUpdate(); return; }
         foreach (var p in Sf.Players)
         {
-            var item = new ListViewItem(p.Index.ToString(CultureInfo.InvariantCulture)) { Tag = p };
+            // The row is named after the player's colour, the way the game and the hero list name players.
+            var label = PlayerColorName(p.Index);
+            var item = new ListViewItem(label.Length > 0 ? label
+                : p.Index.ToString(CultureInfo.InvariantCulture)) { Tag = p };
             foreach (var v in p.Values) item.SubItems.Add(v.ToString(CultureInfo.InvariantCulture));
             item.SubItems.Add(p.Total().ToString(CultureInfo.InvariantCulture));
-            item.ForeColor = PlayerColor(p.Index);
+            item.ForeColor = PlayerTextColor(p.Index);
             if (p.IsChanged()) item.BackColor = Color.LightYellow;
             PlayerList.Items.Add(item);
         }
@@ -1409,8 +1430,11 @@ public class MainForm : Form
                 foreach (var n in PlayerNums) n.Value = 0;
                 return;
             }
-            PlayerName.Text = player.Name;
-            PlayerName.ForeColor = PlayerColor(player.Index);
+            // Both names are kept here: the colour is how the game says it, the number is what the status
+            // bar and the save structure talk about.
+            var color = PlayerColorName(player.Index);
+            PlayerName.Text = color.Length > 0 ? player.Name + "（" + color + "）" : player.Name;
+            PlayerName.ForeColor = PlayerTextColor(player.Index);
             for (int i = 0; i < PlayerNums.Count && i < Player.Count; i++)
                 PlayerNums[i].Value = Clamp(PlayerNums[i], player.Values[i]);
         }
@@ -1435,8 +1459,25 @@ public class MainForm : Form
         for (int i = 0; i < PlayerList.Columns.Count; i++)
             PlayerList.Columns[i].Text = i == column
                 ? PlayerColumnTitles[i] + (PlayerSortAscending ? " ▲" : " ▼") : PlayerColumnTitles[i];
-        PlayerList.ListViewItemSorter = new ColumnComparer(column, PlayerSortAscending);
+        // The first column holds colour names now, and those would sort by spelling, so that column orders
+        // by the player number behind the row instead.
+        PlayerList.ListViewItemSorter = column == 0
+            ? new PlayerIndexComparer(PlayerSortAscending)
+            : new ColumnComparer(column, PlayerSortAscending);
         PlayerList.Sort();
+    }
+
+    /// <summary>Orders the player rows by their number in the game, which is the order the colours are in.</summary>
+    sealed class PlayerIndexComparer : System.Collections.IComparer
+    {
+        readonly bool ascending;
+        public PlayerIndexComparer(bool ascending) { this.ascending = ascending; }
+        public int Compare(object? a, object? b)
+        {
+            int ka = a is ListViewItem la && la.Tag is Player pa ? pa.Index : 0;
+            int kb = b is ListViewItem lb && lb.Tag is Player pb ? pb.Index : 0;
+            return ascending ? ka.CompareTo(kb) : kb.CompareTo(ka);
+        }
     }
 
     /// <summary>Test hook: switches the left list and selects one row in it. The tab strip keeps no

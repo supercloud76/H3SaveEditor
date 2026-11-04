@@ -429,9 +429,9 @@ msgstr "交换 {0}"
 msgid "Swap {0} with"
 msgstr "交换 {0} 与"
 
-msgid "The savegame does not store player names, so players are shown by"
-" their number in the game."
-msgstr "存档中没有保存玩家名称，因此按游戏中玩家的编号显示。"
+msgid "The savegame does not store player names, so the list uses the colour"
+" the game gives each player; the number is shown on the right."
+msgstr "存档中没有保存玩家名称，所以列表按游戏给每个玩家的颜色显示，编号显示在右侧。"
 
 msgid "This game version does not store town buildings in a readable form."
 msgstr "这个游戏版本没有把城镇建筑保存成可读取的形式。"

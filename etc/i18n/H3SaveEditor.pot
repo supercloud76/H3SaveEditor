@@ -432,8 +432,8 @@ msgstr ""
 msgid "Swap {0} with"
 msgstr ""
 
-msgid "The savegame does not store player names, so players are shown by"
-" their number in the game."
+msgid "The savegame does not store player names, so the list uses the colour"
+" the game gives each player; the number is shown on the right."
 msgstr ""
 
 msgid "This game version does not store town buildings in a readable form."
