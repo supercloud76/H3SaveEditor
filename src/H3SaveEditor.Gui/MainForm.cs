@@ -46,8 +46,12 @@ public class MainForm : Form
     private readonly ToolStripDropDown FactionDrop = new();
     private readonly CheckedListBox FactionBox = new() { CheckOnClick = true, IntegralHeight = false, Width = S(150), Height = S(200) };
     private readonly Button BtnFactionAll = new() { AutoSize = true }, BtnFactionNone = new() { AutoSize = true }, BtnFactionOk = new() { AutoSize = true };
-    private List<string> FactionAllNames = new();
-    private HashSet<string> FactionChecked = new();
+    // The hero list and the town list keep their own ticks. On a full map most heroes have no owner, so the
+    // hero list leaves 中立 off; the towns a map leaves unowned are still places worth editing, so the town
+    // list ticks everything (user: 让城镇列表保留中立). Slot 0 is the hero list, slot 1 the town list.
+    private readonly List<string>[] FactionAllNames = { new(), new() };
+    private readonly HashSet<string>[] FactionChecked = { new(), new() };
+    private int FactionMode;
     private bool FactionFilterLoading;
     public readonly ListView HeroList = new();
     public readonly ListView TownList = new();
@@ -273,8 +277,8 @@ public class MainForm : Form
         {
             if (FactionFilterLoading) return;
             var name = (string)FactionBox.Items[e.Index]!;
-            if (e.NewValue == CheckState.Checked) FactionChecked.Add(name);
-            else FactionChecked.Remove(name);
+            if (e.NewValue == CheckState.Checked) FactionChecked[FactionMode].Add(name);
+            else FactionChecked[FactionMode].Remove(name);
             UpdateFactionButton();
             PopulateHeroList();
             PopulateTownList();
@@ -1274,7 +1278,7 @@ public class MainForm : Form
         foreach (var hero in Exporters.SortedHeroes(Sf))
         {
             var faction = hero.Profile.FormatFaction(hero.V);
-            if (!PassesFactionFilter(faction)) continue;
+            if (!PassesFactionFilter(0, faction)) continue;
             var s = hero.Stats;
             var item = new ListViewItem(hero.ToString()) { Tag = hero };
             item.SubItems.Add(faction);
@@ -1302,7 +1306,7 @@ public class MainForm : Form
         foreach (var town in Exporters.SortedTowns(Sf))
         {
             var faction = town.Profile.FormatFaction(town.V);
-            if (!PassesFactionFilter(faction)) continue;
+            if (!PassesFactionFilter(1, faction)) continue;
             var item = new ListViewItem(town.ToString()) { Tag = town };
             item.SubItems.Add(faction);
             item.SubItems.Add(town.Profile.FormatType(town.V));
@@ -1597,15 +1601,16 @@ public class MainForm : Form
     }
 
     /// <summary>The tab page that is not showing already hides its list, so the only things a switch has
-    /// to move are the detail side on the right and the faction list, which both follow the selected tab.
-    /// The detail side has one panel per kind of row: hero, town, player.</summary>
+    /// to move are the detail side on the right and the faction checkbox panel. The detail side has one
+    /// panel per kind of row: hero, town, player. Each list keeps its own faction ticks, so switching only
+    /// refills the panel for the list that is now on screen; no list is re-filtered with the other's ticks.</summary>
     private void ShowListSide(int mode)
     {
         Tabs.Visible = mode == 0;
         TownTabs.Visible = mode == 1;
         PlayerTabs.Visible = mode == 2;
         if (mode != 2) ShowPlayer(null);
-        RebuildFactionFilter();
+        if (mode == 0 || mode == 1) RebuildFactionFilter(mode);
     }
     private void OnHeroColumnClick(int column)
     {
@@ -1622,6 +1627,11 @@ public class MainForm : Form
     /// <summary>Opens the checkbox filter right below the clicked faction header, Excel-style.</summary>
     private void ShowFactionDrop(ListView list, int column)
     {
+        // The popup edits the ticks belonging to the list whose header was clicked.
+        FactionMode = ReferenceEquals(list, TownList) ? 1 : 0;
+        // The panel can still be holding the other list's ticks (opening a save fills both lists),
+        // so it is synced to the list being clicked before it is shown.
+        RebuildFactionFilter(FactionMode);
         int x = 0;
         for (int i = 0; i < column; i++) x += list.Columns[i].Width;
         FactionDrop.Show(list.PointToScreen(new Point(x, 0)));
@@ -1629,13 +1639,17 @@ public class MainForm : Form
 
     // ---------------- faction filter ----------------
 
-    /// <summary>Rebuild the checkbox list from the factions present in the current list mode.</summary>
-    private void RebuildFactionFilter()
+    /// <summary>Rebuild the checkbox list from the factions present in one list. mode is 0 for the hero
+    /// list and 1 for the town list. The caller has to say which list this is for: guessing it from the
+    /// selected tab read -1 while a save was still loading, which built the town set and left the hero
+    /// list unfiltered (215 rows on 13.GM1 instead of 32).</summary>
+    private void RebuildFactionFilter(int mode)
     {
+        FactionMode = mode;
         var names = new List<string>();
         if (Sf != null)
         {
-            if (ListTabs.SelectedIndex == 0)
+            if (mode == 0)
                 foreach (var h in Sf.Heroes)
                 {
                     var f = h.Profile.FormatFaction(h.V);
@@ -1650,22 +1664,23 @@ public class MainForm : Form
         }
         names.Sort(StringComparer.CurrentCultureIgnoreCase);
         FactionFilterLoading = true;
-        var prev = new HashSet<string>(FactionChecked);
-        bool first = FactionAllNames.Count == 0;
-        // Rows that nobody owns start out hidden: on 13.GM1 183 of 215 heroes have no owner, so an
-        // unfiltered list is nearly all noise (user: 英雄列表里面中立英雄默认不显示). 中立 is still in the
-        // checkbox panel and 全选 brings it back; once it is ticked on it stays on, the same as any other
-        // tick the user makes.
+        var prev = new HashSet<string>(FactionChecked[mode]);
+        bool first = FactionAllNames[mode].Count == 0;
+        // Nobody's heroes start out hidden: on 13.GM1 183 of 215 heroes have no owner, so an unfiltered hero
+        // list is nearly all noise (user: 英雄列表里面中立英雄默认不显示). 中立 is still listed in the checkbox
+        // panel and 全选 brings them back, and a tick the user makes stays made. The town list is different:
+        // an unowned town is still a place on the map worth editing, so that filter starts fully ticked
+        // (user: 让城镇列表保留中立).
         string neutral = I18n.T("neutral");
-        FactionAllNames = names;
+        FactionAllNames[mode] = names;
         FactionBox.Items.Clear();
-        FactionChecked = new HashSet<string>();
+        FactionChecked[mode] = new HashSet<string>();
         foreach (var n in names)
         {
             int idx = FactionBox.Items.Add(n);
-            if (first ? n != neutral : prev.Contains(n))
+            if (first ? !(mode == 0 && n == neutral) : prev.Contains(n))
             {
-                FactionChecked.Add(n);
+                FactionChecked[mode].Add(n);
                 FactionBox.SetItemChecked(idx, true);
             }
         }
@@ -1673,17 +1688,18 @@ public class MainForm : Form
         UpdateFactionButton();
     }
 
-    private bool PassesFactionFilter(string faction) =>
-        FactionAllNames.Count == 0 || FactionChecked.Count == FactionAllNames.Count || FactionChecked.Contains(faction);
+    private bool PassesFactionFilter(int mode, string faction) =>
+        FactionAllNames[mode].Count == 0 || FactionChecked[mode].Count == FactionAllNames[mode].Count ||
+        FactionChecked[mode].Contains(faction);
 
     private void SetAllFactions(bool check)
     {
         FactionFilterLoading = true;
-        FactionChecked = new HashSet<string>();
+        FactionChecked[FactionMode] = new HashSet<string>();
         for (int i = 0; i < FactionBox.Items.Count; i++)
         {
             FactionBox.SetItemChecked(i, check);
-            if (check) FactionChecked.Add((string)FactionBox.Items[i]!);
+            if (check) FactionChecked[FactionMode].Add((string)FactionBox.Items[i]!);
         }
         FactionFilterLoading = false;
         UpdateFactionButton();
@@ -1691,29 +1707,30 @@ public class MainForm : Form
         PopulateTownList();
     }
 
-    /// <summary>Marks the faction column header with a small arrow while a filter hides some factions.</summary>
+    /// <summary>Marks each list's faction header while that list's own filter hides some rows.</summary>
     private void UpdateFactionButton()
     {
-        bool active = FactionAllNames.Count > 0 && FactionChecked.Count < FactionAllNames.Count;
-        string mark = active ? " ▾" : "";
         if (HeroList.Columns.Count > 1 && HeroColumnTitles.Length > 1)
-            HeroList.Columns[1].Text = HeroColumnTitles[1] + mark;
+            HeroList.Columns[1].Text = HeroColumnTitles[1] + (FilterActive(0) ? " ▾" : "");
         if (TownList.Columns.Count > 1 && TownColumnTitles.Length > 1)
-            TownList.Columns[1].Text = TownColumnTitles[1] + mark;
+            TownList.Columns[1].Text = TownColumnTitles[1] + (FilterActive(1) ? " ▾" : "");
     }
+
+    bool FilterActive(int mode) =>
+        FactionAllNames[mode].Count > 0 && FactionChecked[mode].Count < FactionAllNames[mode].Count;
 
     /// <summary>Keep only one faction checked, like picking a single entry in an Excel filter.</summary>
     public void TestFilterFaction(string faction)
     {
         FactionFilterLoading = true;
-        FactionChecked = new HashSet<string>();
+        FactionChecked[FactionMode] = new HashSet<string>();
         string want = I18n.TF("{0} Player", I18n.T(faction));
         for (int i = 0; i < FactionBox.Items.Count; i++)
         {
             bool check = string.Equals((string)FactionBox.Items[i]!, faction, StringComparison.OrdinalIgnoreCase)
                       || string.Equals((string)FactionBox.Items[i]!, want, StringComparison.Ordinal);
             FactionBox.SetItemChecked(i, check);
-            if (check) FactionChecked.Add((string)FactionBox.Items[i]!);
+            if (check) FactionChecked[FactionMode].Add((string)FactionBox.Items[i]!);
         }
         FactionFilterLoading = false;
         UpdateFactionButton();
@@ -1727,7 +1744,7 @@ public class MainForm : Form
         FactionDrop.Show(new Point(-2000, -2000));
         Application.DoEvents();
         var host = FactionDrop.Items.Count > 0 ? FactionDrop.Items[0] as ToolStripControlHost : null;
-        var s = $"items={FactionBox.Items.Count} names={FactionAllNames.Count} dropVisible={FactionDrop.Visible} " +
+        var s = $"items={FactionBox.Items.Count} names={FactionAllNames[FactionMode].Count} dropVisible={FactionDrop.Visible} " +
             $"drop={FactionDrop.Width}x{FactionDrop.Height} host={(host == null ? "none" : host.Size.Width + "x" + host.Size.Height)} " +
             $"box={FactionBox.Width}x{FactionBox.Height} handle={FactionBox.IsHandleCreated} " +
             $"boxVisible={FactionBox.Visible} parent={(FactionBox.Parent?.GetType().Name ?? "null")}";
@@ -2602,8 +2619,11 @@ public class MainForm : Form
             MapVersionLabel.Text = I18n.T("Game version") + ": " + sf.GetMapData("game");
             MapDesc.Text = NormalizeNewlines(sf.GetMapData("desc"));
             PopulateDataTabs();
-            RebuildFactionFilter();
+            // Both lists are filled through their own filter defaults: the hero list leaves 中立 off,
+            // the town list keeps every faction ticked (user: 让城镇列表保留中立).
+            RebuildFactionFilter(0);
             PopulateHeroList();
+            RebuildFactionFilter(1);
             PopulateTownList();
             PopulatePlayerList();
             ShowTown(null);
