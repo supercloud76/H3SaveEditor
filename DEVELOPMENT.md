@@ -150,6 +150,19 @@ i18n update 会把 pot 里已经不存在的条目从 po 里删掉。这次删�
 成立，现在才是真的 0。发布包 512 KB、解压 16 个文件，解压后 cli langs 与 GUI --selftest 13.GM1 均
 rc=0，八个玩家资源仍与游戏顶栏一致。
 
+英雄、城镇列表按玩家颜色上色用的是 item.ForeColor，不是自绘。这里有个 API 约束要记住：.NET 9 的 WinForms
+ListView 没有 DrawMode 属性，也没有 DrawColumnItem 事件（在现有工程里反射实测过，只有 DrawItem /
+DrawSubItem / DrawColumnHeader），自绘整项的方案编译不过（CS1061）。所以做法是设 ForeColor，并在该项被选中
+且列表有焦点时临时改回 SystemColors.WindowText（MainForm.KeepSelectionReadable），取消选中或焦点离开再恢复，
+否则蓝字压在蓝色选中条上看不清。颜色的唯一来源是数据里的 player_factions 和 player_colors，取色入口只有
+MainForm.OwnerColorKey / MainForm.OwnerTextColor，阵营页第一列与英雄、城镇列表共用同一套，不要在界面里写死 RGB。
+
+列表上色这一轮的全量回归（2026-11-04，最终二进制）：五组共 51 例全部 rc=0 且 bad=0——英雄编辑与城镇两套
+9 例、城镇因果图布局 27 例、依赖链 4 例、不可建置灰 2 例、玩家资源 9 例；poempty、chk_names、batch_verify、
+CLI（info、csv/html/json/yaml 四种导出、按技能过滤导出、langs、dump、set 改一个属性只动 attack 那两处）、
+i18n extract 与仓库里的 pot 一致，全部通过。界面用 H3SED_SHOT_LIST=0,3、1,0、2,0 三张截图核对过颜色与选中行。
+发布包重做（解压 16 个文件），解压后跑 cli langs 与 GUI --selftest，均 rc=0。
+
 ## 两个编号坑
 
     神器、生物、法术共用一套编号（98 既是神器 Boots of Speed，也是生物 Gnoll），按编号

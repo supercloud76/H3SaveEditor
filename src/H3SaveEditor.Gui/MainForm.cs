@@ -207,6 +207,7 @@ public class MainForm : Form
         HeroList.View = View.Details;
         HeroList.FullRowSelect = true;
         HeroList.HideSelection = false;
+        KeepSelectionReadable(HeroList);
         HeroList.MultiSelect = false;
         HeroList.Columns.Add(I18n.T("Hero"), S(126));
         HeroList.Columns.Add(I18n.T("Faction"), S(58));
@@ -226,6 +227,7 @@ public class MainForm : Form
         TownList.View = View.Details;
         TownList.FullRowSelect = true;
         TownList.HideSelection = false;
+        KeepSelectionReadable(TownList);
         TownList.MultiSelect = false;
         TownList.Columns.Add(I18n.T("Town"), S(200));
         TownList.Columns.Add(I18n.T("Faction"), S(100));
@@ -241,6 +243,7 @@ public class MainForm : Form
         PlayerList.View = View.Details;
         PlayerList.FullRowSelect = true;
         PlayerList.HideSelection = false;
+        KeepSelectionReadable(PlayerList);
         PlayerList.MultiSelect = false;
         PlayerList.Columns.Add(I18n.T("Player"), S(70));
         foreach (var key in Player.ResourceKeys)
@@ -1276,6 +1279,7 @@ public class MainForm : Form
             item.SubItems.Add(s.MovementLeft + " / " + s.MovementTotal);
             item.SubItems.Add(s.ManaLeft.ToString());
             item.SubItems.Add(hero.Profile.FormatStatus());
+            item.ForeColor = OwnerTextColor(hero.Profile.Faction);
             if (hero.IsChanged()) item.BackColor = Color.LightYellow;
             HeroList.Items.Add(item);
         }
@@ -1296,6 +1300,7 @@ public class MainForm : Form
             item.SubItems.Add(faction);
             item.SubItems.Add(town.Profile.FormatType(town.V));
             item.SubItems.Add(town.Profile.FormatLocation());
+            item.ForeColor = OwnerTextColor(town.Profile.Faction);
             if (town.IsChanged()) item.BackColor = Color.LightYellow;
             TownList.Items.Add(item);
         }
@@ -1335,21 +1340,56 @@ public class MainForm : Form
         ["Pink"] = Color.FromArgb(226, 120, 160),
     };
 
-    /// <summary>The colour name a player slot has in the data, empty when the table has no entry for that
-    /// slot, which happens on a map with more players than the version describes.</summary>
-    string PlayerColorKey(int index) =>
-        Sf != null && Sf.V.PlayerFactions.TryGetValue(index - 1, out var key) ? key : "";
+    /// <summary>The colour name of an owner as the game calls it. Empty in the two cases where there is
+    /// nothing to take: nobody owns the row (0xFF), or the map has more players than this version's table.</summary>
+    string OwnerColorKey(int? owner) =>
+        owner != null && owner.Value != 0xFF && Sf != null &&
+        Sf.V.PlayerFactions.TryGetValue(owner.Value, out var key) ? key : "";
 
     string PlayerColorName(int index)
     {
-        var key = PlayerColorKey(index);
+        var key = OwnerColorKey(index - 1);
         return key.Length == 0 ? "" : I18n.TC("faction", key);
     }
 
-    Color PlayerTextColor(int index)
+    /// <summary>The text colour of a row: the colour of the player who owns it, and the ordinary text
+    /// colour for a row nobody owns. The three lists and the 阵营 page all go through here, so one table
+    /// decides all of it and they cannot drift apart.</summary>
+    Color OwnerTextColor(int? owner)
     {
-        var key = PlayerColorKey(index);
+        var key = OwnerColorKey(owner);
         return key.Length > 0 && PlayerColors.TryGetValue(key, out var c) ? c : SystemColors.WindowText;
+    }
+
+    /// <summary>Which player a row belongs to, whatever kind of list it is in.</summary>
+    static int? RowOwner(ListViewItem item) => item.Tag switch
+    {
+        Hero h => h.Profile.Faction,
+        Town t => t.Profile.Faction,
+        Player p => p.Index - 1,
+        _ => null,
+    };
+
+    /// <summary>Keeps the player colour out of a row while it is picked. The system paints the selection
+    /// with whatever text colour the row carries, and 蓝色 on a blue highlight is unreadable; once the row
+    /// is not picked the colour comes back. .NET has no DrawMode on ListView, so the colours are changed
+    /// instead of drawing the rows by hand.</summary>
+    void KeepSelectionReadable(ListView list)
+    {
+        void Paint()
+        {
+            list.BeginUpdate();
+            foreach (ListViewItem item in list.Items)
+            {
+                bool hidden = item.Selected && list.Focused;
+                var want = hidden ? SystemColors.WindowText : OwnerTextColor(RowOwner(item));
+                if (item.ForeColor.ToArgb() != want.ToArgb()) item.ForeColor = want;
+            }
+            list.EndUpdate();
+        }
+        list.SelectedIndexChanged += (_, _) => Paint();
+        list.Enter += (_, _) => Paint();
+        list.Leave += (_, _) => Paint();
     }
 
     private void BuildPlayerTabs()
@@ -1409,7 +1449,7 @@ public class MainForm : Form
                 : p.Index.ToString(CultureInfo.InvariantCulture)) { Tag = p };
             foreach (var v in p.Values) item.SubItems.Add(v.ToString(CultureInfo.InvariantCulture));
             item.SubItems.Add(p.Total().ToString(CultureInfo.InvariantCulture));
-            item.ForeColor = PlayerTextColor(p.Index);
+            item.ForeColor = OwnerTextColor(p.Index - 1);
             if (p.IsChanged()) item.BackColor = Color.LightYellow;
             PlayerList.Items.Add(item);
         }
@@ -1434,7 +1474,7 @@ public class MainForm : Form
             // bar and the save structure talk about.
             var color = PlayerColorName(player.Index);
             PlayerName.Text = color.Length > 0 ? player.Name + "（" + color + "）" : player.Name;
-            PlayerName.ForeColor = PlayerTextColor(player.Index);
+            PlayerName.ForeColor = OwnerTextColor(player.Index - 1);
             for (int i = 0; i < PlayerNums.Count && i < Player.Count; i++)
                 PlayerNums[i].Value = Clamp(PlayerNums[i], player.Values[i]);
         }
