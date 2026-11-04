@@ -29,6 +29,9 @@ msgstr ""
 msgid "<taken by {0}>"
 msgstr ""
 
+msgid "About"
+msgstr ""
+
 msgid "Add"
 msgstr ""
 
@@ -86,6 +89,9 @@ msgstr ""
 msgid "Buildings of this town"
 msgstr ""
 
+msgid "C# and .NET rewrite of the Python editor h3sed."
+msgstr ""
+
 msgid "Cannot equip {0}"
 msgstr ""
 
@@ -132,6 +138,10 @@ msgid "Description"
 msgstr ""
 
 msgid "Disassemble {0}"
+msgstr ""
+
+msgid "Edit heroes, towns and player resources in Heroes 3 and HotA"
+" savegames."
 msgstr ""
 
 msgid "Embedded H3SaveEditor.json not found"
@@ -204,6 +214,9 @@ msgid "Heroes3 Savegame Editor"
 msgstr ""
 
 msgid "Insert blank"
+msgstr ""
+
+msgid "Interface language"
 msgstr ""
 
 msgid "Invalid value"
@@ -470,6 +483,9 @@ msgid "Upgrade/downgrade to"
 msgstr ""
 
 msgid "Use H3SaveEditor.exe for the graphical editor."
+msgstr ""
+
+msgid "Version"
 msgstr ""
 
 msgid "Visiting hero"

@@ -142,6 +142,10 @@ static class Program
                 if (!string.IsNullOrEmpty(playerEdit)) Diag("player-edit: " + form.TestEditPlayer(playerEdit));
                 var playerSave = Environment.GetEnvironmentVariable("H3SED_PLAYER_SAVE");
                 if (!string.IsNullOrEmpty(playerSave)) Diag("player-save: " + form.TestSaveAndReplay(playerSave));
+                // The About box is plain labels, so its text is the whole feature: printing it shows a
+                // missing translation without needing to click a button.
+                if (Environment.GetEnvironmentVariable("H3SED_ABOUT") != null)
+                    Diag("about:\n" + form.TestAbout());
                 if (png != null)
                 {
                     // Real Show off-screen: hidden forms do not paint child controls into DrawToBitmap.
@@ -167,6 +171,24 @@ static class Program
                             Console.Error.WriteLine("desc: " + form.TestDesc());
                         try
                         {
+                        // H3SED_SHOT_ABOUT=path draws the About box into a file of its own. It is shown
+                        // for real, off screen, because a form that was never shown does not paint its
+                        // children, and the box sizes itself from its labels so the picture is the size
+                        // the user would get.
+                        var aboutShot = Environment.GetEnvironmentVariable("H3SED_SHOT_ABOUT");
+                        if (!string.IsNullOrEmpty(aboutShot))
+                        {
+                            using var about = form.BuildAboutBox();
+                            about.StartPosition = FormStartPosition.Manual;
+                            about.Location = new Point(-32000, -32000);
+                            about.Show(form);
+                            about.Refresh();
+                            using var ab = new Bitmap(about.Width, about.Height);
+                            about.DrawToBitmap(ab, new Rectangle(0, 0, about.Width, about.Height));
+                            ab.Save(aboutShot, System.Drawing.Imaging.ImageFormat.Png);
+                            Console.Error.WriteLine("about-shot: " + aboutShot + " " + about.Width + "x" + about.Height);
+                            about.Close();
+                        }
                             using var bmp = new Bitmap(form.Width, form.Height);
                             form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
                             bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);

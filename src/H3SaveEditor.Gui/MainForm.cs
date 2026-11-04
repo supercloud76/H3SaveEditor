@@ -36,6 +36,7 @@ public class MainForm : Form
     private readonly ToolStripButton TbOpen = new() { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(S(6), S(2), S(6), S(2)) };
     private readonly ToolStripButton TbSave = new() { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(S(6), S(2), S(6), S(2)) };
     private readonly ToolStripButton TbSaveAs = new() { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(S(6), S(2), S(6), S(2)) };
+    private readonly ToolStripButton TbAbout = new() { DisplayStyle = ToolStripItemDisplayStyle.Text, Padding = new Padding(S(6), S(2), S(6), S(2)) };
     private readonly StatusStrip StatusBar = new();
     private readonly ToolStripStatusLabel StatusLabel = new("");
     // AutoSize=false everywhere: .NET's default true makes layout measure every dropdown
@@ -201,12 +202,16 @@ public class MainForm : Form
         TbOpen.Text = I18n.T("Open...");
         TbSave.Text = I18n.T("Save");
         TbSaveAs.Text = I18n.T("Save as...");
+        TbAbout.Text = I18n.T("About");
         TbOpen.ToolTipText = I18n.T("Open...") + " (Ctrl+O)";
         TbSave.ToolTipText = I18n.T("Save") + " (Ctrl+S)";
+        // The About box works with no file open, so its tooltip is the only thing it needs.
+        TbAbout.ToolTipText = I18n.T("About");
         TbOpen.Click += (_, _) => DoOpen();
         TbSave.Click += (_, _) => DoSave();
         TbSaveAs.Click += (_, _) => DoSaveAs();
-        Toolbar.Items.AddRange(new ToolStripItem[] { TbOpen, TbSave, TbSaveAs });
+        TbAbout.Click += (_, _) => ShowAbout();
+        Toolbar.Items.AddRange(new ToolStripItem[] { TbOpen, TbSave, TbSaveAs, TbAbout });
 
         HeroList.Dock = DockStyle.Fill;
         HeroList.View = View.Details;
@@ -446,6 +451,121 @@ public class MainForm : Form
     /// <summary>Title bar text. The English wording is the translation key, so the po file can
     /// carry a localized product name; the file name is appended by the callers that have one.</summary>
     private static string AppTitle => I18n.T("Heroes3 Savegame Editor");
+
+    /// <summary>Version as the build stamped it: 1.0.0 plus the commit the sources came from. Shown in
+    /// the About box, which is where a bug report picks its version line from.</summary>
+    private static string VersionText()
+    {
+        // The attribute is read through the instance overload on purpose: GetCustomAttribute<T> is an
+        // extension method that would need another using line in this file.
+        var attr = typeof(MainForm).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute;
+        // The build stamps the full commit after a '+', which is more line noise than anyone reads; the
+        // short form still names one exact build.
+        var info = attr?.InformationalVersion ?? "1.0";
+        int plus = info.IndexOf('+');
+        if (plus < 0) return info;
+        var sha = info[(plus + 1)..];
+        return info[..plus] + " (" + (sha.Length > 8 ? sha[..8] : sha) + ")";
+    }
+
+    /// <summary>What the About box says. Kept apart from the dialog so the dialog and the test hook
+    /// cannot drift apart, and so a missing translation shows up in a log file.</summary>
+    private static List<string> AboutText()
+    {
+        var lines = new List<string>
+        {
+            I18n.T("Heroes3 Savegame Editor"),
+            I18n.T("Version") + ": " + VersionText(),
+            "",
+            I18n.T("Edit heroes, towns and player resources in Heroes 3 and HotA savegames."),
+            I18n.T("C# and .NET rewrite of the Python editor h3sed."),
+            "",
+            // The rest is technical and stays the same in every language: these are the lines to paste
+            // into a bug report when the interface text or a translated name looks wrong. The runtime
+            // string already begins with ".NET", so nothing is prefixed to it.
+            System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+            I18n.T("Interface language") + ": " + I18n.Language,
+        };
+        var dir = AppContext.BaseDirectory;
+        foreach (var path in I18n.MountedList)
+        {
+            // A translation file normally sits next to the program, so its path is shown relative to the
+            // program folder; spelling out the whole absolute path only makes the box wide.
+            var rel = Path.GetRelativePath(dir, path);
+            lines.Add("  " + (rel.StartsWith("..", StringComparison.Ordinal) ? path : rel));
+        }
+        return lines;
+    }
+
+    /// <summary>Builds the About box. Separate from ShowAbout so a test run can draw it without waiting
+    /// on a modal dialog. Everything sizes itself from the labels, so a longer translation makes the
+    /// box wider instead of cutting text off, and every length goes through S().</summary>
+    internal Form BuildAboutBox()
+    {
+        var dlg = new Form
+        {
+            Text = I18n.T("About"),
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            MinimizeBox = false,
+            MaximizeBox = false,
+            ShowInTaskbar = false,
+            Font = Font,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        };
+        var grid = new TableLayoutPanel
+        {
+            ColumnCount = 1,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(S(14), S(12), S(14), S(10)),
+        };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        // The first line is the product name, so it gets the emphasized font; an empty line is kept as
+        // a space because an empty label has no height and would close the gap.
+        bool first = true;
+        foreach (var line in AboutText())
+        {
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var label = new Label
+            {
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, S(2)),
+                Text = line.Length == 0 ? " " : line,
+            };
+            if (first) label.Font = new Font(Font.FontFamily, Font.Size * 1.35f, FontStyle.Bold);
+            grid.Controls.Add(label);
+            first = false;
+        }
+        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var ok = new Button
+        {
+            AutoSize = true,
+            Text = I18n.T("OK"),
+            DialogResult = DialogResult.OK,
+            Anchor = AnchorStyles.Right,
+            Margin = new Padding(0, S(8), 0, 0),
+            Padding = new Padding(S(12), S(2), S(12), S(2)),
+        };
+        grid.Controls.Add(ok);
+        dlg.Controls.Add(grid);
+        // OK closes the box for Enter and for Esc, so there is no way to get stuck here.
+        dlg.AcceptButton = ok;
+        dlg.CancelButton = ok;
+        return dlg;
+    }
+
+    private void ShowAbout()
+    {
+        using var dlg = BuildAboutBox();
+        dlg.ShowDialog(this);
+    }
+
+    /// <summary>Test hook: the About text as it would be shown.</summary>
+    public string TestAbout() => string.Join("\n", AboutText());
 
     private static string SettingsPath =>
         Environment.GetEnvironmentVariable("H3SED_SETTINGS_PATH")

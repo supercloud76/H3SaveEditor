@@ -26,6 +26,9 @@ msgstr "（空）"
 msgid "<taken by {0}>"
 msgstr "（已被 {0} 占用）"
 
+msgid "About"
+msgstr "关于"
+
 msgid "Add"
 msgstr "添加"
 
@@ -83,6 +86,9 @@ msgstr "建筑"
 msgid "Buildings of this town"
 msgstr "本城镇的建筑"
 
+msgid "C# and .NET rewrite of the Python editor h3sed."
+msgstr "用 C#/.NET 重写自 Python 版 h3sed。"
+
 msgid "Cannot equip {0}"
 msgstr "无法装备 {0}"
 
@@ -130,6 +136,10 @@ msgstr "描述"
 
 msgid "Disassemble {0}"
 msgstr "拆解 {0}"
+
+msgid "Edit heroes, towns and player resources in Heroes 3 and HotA"
+" savegames."
+msgstr "读取并修改英雄无敌 3 与 HotA 存档中的英雄、城镇和各玩家的资源。"
 
 msgid "Embedded H3SaveEditor.json not found"
 msgstr "未找到内嵌的 H3SaveEditor.json"
@@ -202,6 +212,9 @@ msgstr "Heroes3存档修改器"
 
 msgid "Insert blank"
 msgstr "插入空行"
+
+msgid "Interface language"
+msgstr "界面语言"
 
 msgid "Invalid value"
 msgstr "数值无效"
@@ -469,6 +482,9 @@ msgstr "升级/降级为"
 
 msgid "Use H3SaveEditor.exe for the graphical editor."
 msgstr "图形界面编辑器请使用 H3SaveEditor.exe。"
+
+msgid "Version"
+msgstr "版本"
 
 msgid "Visiting hero"
 msgstr "访问英雄"
