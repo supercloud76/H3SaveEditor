@@ -1319,6 +1319,24 @@ public class MainForm : Form
         _ => key,
     };
 
+    /// <summary>The colours the game gives its players, in player order: the save stores no colour, player 1
+    /// is always red, player 2 blue, and so on. The values match the game's palette closely rather than
+    /// exactly. Player 7 is white and player 8 black there, which would read badly on a white list, so a
+    /// mid grey and near-black stand in for those two.</summary>
+    static readonly Color[] PlayerColors =
+    {
+        Color.FromArgb(216, 0, 0),      // player 1: red
+        Color.FromArgb(0, 0, 216),      // player 2: blue
+        Color.FromArgb(198, 148, 84),   // player 3: tan
+        Color.FromArgb(150, 0, 160),    // player 4: purple
+        Color.FromArgb(0, 150, 0),      // player 5: green
+        Color.FromArgb(232, 140, 0),    // player 6: orange
+        Color.FromArgb(130, 130, 130),  // player 7: white in the game, grey to stay readable
+        Color.FromArgb(40, 40, 40),     // player 8: black in the game, near-black to stay readable
+    };
+
+    static Color PlayerColor(int index) => PlayerColors[(Math.Max(1, index) - 1) % PlayerColors.Length];
+
     private void BuildPlayerTabs()
     {
         var page = new TabPage(I18n.T("Resources")) { Padding = new Padding(S(10)) };
@@ -1370,6 +1388,7 @@ public class MainForm : Form
             var item = new ListViewItem(p.Index.ToString(CultureInfo.InvariantCulture)) { Tag = p };
             foreach (var v in p.Values) item.SubItems.Add(v.ToString(CultureInfo.InvariantCulture));
             item.SubItems.Add(p.Total().ToString(CultureInfo.InvariantCulture));
+            item.ForeColor = PlayerColor(p.Index);
             if (p.IsChanged()) item.BackColor = Color.LightYellow;
             PlayerList.Items.Add(item);
         }
@@ -1386,10 +1405,12 @@ public class MainForm : Form
             if (player == null)
             {
                 PlayerName.Text = "";
+                PlayerName.ForeColor = SystemColors.WindowText;
                 foreach (var n in PlayerNums) n.Value = 0;
                 return;
             }
             PlayerName.Text = player.Name;
+            PlayerName.ForeColor = PlayerColor(player.Index);
             for (int i = 0; i < PlayerNums.Count && i < Player.Count; i++)
                 PlayerNums[i].Value = Clamp(PlayerNums[i], player.Values[i]);
         }
