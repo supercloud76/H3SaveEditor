@@ -1652,13 +1652,18 @@ public class MainForm : Form
         FactionFilterLoading = true;
         var prev = new HashSet<string>(FactionChecked);
         bool first = FactionAllNames.Count == 0;
+        // Rows that nobody owns start out hidden: on 13.GM1 183 of 215 heroes have no owner, so an
+        // unfiltered list is nearly all noise (user: 英雄列表里面中立英雄默认不显示). 中立 is still in the
+        // checkbox panel and 全选 brings it back; once it is ticked on it stays on, the same as any other
+        // tick the user makes.
+        string neutral = I18n.T("neutral");
         FactionAllNames = names;
         FactionBox.Items.Clear();
         FactionChecked = new HashSet<string>();
         foreach (var n in names)
         {
             int idx = FactionBox.Items.Add(n);
-            if (first || prev.Contains(n))
+            if (first ? n != neutral : prev.Contains(n))
             {
                 FactionChecked.Add(n);
                 FactionBox.SetItemChecked(idx, true);
@@ -3077,16 +3082,31 @@ public class MainForm : Form
     /// <summary>Selecting a ListView row does not raise events before the handle exists; drive ShowHero directly.</summary>
     public void TestSelectHero(int index)
     {
-        HeroList.Items[index].Selected = true;
-        ShowHero(HeroList.Items[index].Tag as Hero);
+        var hero = Sf!.Heroes[index];
+        SelectListRow(HeroList, hero);
+        ShowHero(hero);
     }
 
     public void TestSelectTown(int index, int tab = 1)
     {
         if (ListTabs.SelectedIndex != 1) ListTabs.SelectedIndex = 1;
-        TownList.Items[index].Selected = true;
-        ShowTown(TownList.Items[index].Tag as Town);
+        var town = Sf!.Towns[index];
+        SelectListRow(TownList, town);
+        ShowTown(town);
         TownTabs.SelectedIndex = Math.Clamp(tab, 0, TownTabs.TabCount - 1);
+    }
+
+    /// <summary>The test hooks number heroes and towns by their place in the save, which is what every
+    /// script already assumes. The visible lists can be filtered (nobody's rows are off by default), so
+    /// they are not a numbering the hooks can use; this only highlights the row when it happens to show.</summary>
+    public int TestHeroCount() => Sf?.Heroes.Count ?? 0;
+
+    public int TestTownCount() => Sf?.Towns.Count ?? 0;
+
+    static void SelectListRow(ListView list, object tag)
+    {
+        for (int i = 0; i < list.Items.Count; i++)
+            if (ReferenceEquals(list.Items[i].Tag, tag)) { list.Items[i].Selected = true; return; }
     }
 
     public string TestTownDump()

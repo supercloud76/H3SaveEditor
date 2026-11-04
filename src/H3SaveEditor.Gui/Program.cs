@@ -33,16 +33,19 @@ static class Program
                 using var form = new MainForm(rest);
                 form.CreateControl();
                 // A screenshot without a save file is valid: it shows the empty state.
-                if (!shot && form.HeroList.Items.Count == 0)
+                // Judge the load by the save, not by the visible list: the list can be filtered (rows with
+                // no owner are hidden by default), so an empty list no longer means the file failed to parse.
+                int totalHeroes = form.TestHeroCount();
+                if (!shot && totalHeroes == 0)
                 {
-                    Console.Error.WriteLine("selftest: no heroes listed");
+                    Console.Error.WriteLine("selftest: no heroes in the save");
                     Environment.Exit(2);
                 }
-                if (form.HeroList.Items.Count > 0)
+                if (totalHeroes > 0)
                 {
                     int heroIdx = 0;
                     var heroEnv = Environment.GetEnvironmentVariable("H3SED_SHOT_HERO");
-                    if (int.TryParse(heroEnv, out var hi) && hi >= 0 && hi < form.HeroList.Items.Count) heroIdx = hi;
+                    if (int.TryParse(heroEnv, out var hi) && hi >= 0 && hi < totalHeroes) heroIdx = hi;
                     form.TestSelectHero(heroIdx);
                 }
                 var tabEnv = Environment.GetEnvironmentVariable("H3SED_SHOT_TAB");
@@ -179,7 +182,8 @@ static class Program
                     shotTimer.Start();
                     Application.Run(form);
                 }
-                else Console.Error.WriteLine("selftest: ok, " + form.HeroList.Items.Count + " heroes listed");
+                else Console.Error.WriteLine("selftest: ok, " + totalHeroes + " heroes in the save, " +
+                    form.HeroList.Items.Count + " listed");
                 Environment.Exit(0);
             }
             catch (Exception e)

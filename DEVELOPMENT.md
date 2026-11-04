@@ -189,4 +189,6 @@ H3SED_SHOT_SIZE 配 H3SED_SHOT_TAB 出窄窗口的截图，看滚动条有没有
 压缩包内保留一层 H3SaveEditor\，解压不会散一地。这是框架依赖版，包约 0.5 MB，运行需要装
 .NET 9 的 Windows 桌面运行时；要免安装版，两条 publish 都加 -r win-x64 --self-contained，
 代价是一百多 MB。打完包把 zip 解压到临时目录，在解压结果里跑 H3SaveEditor.cli.exe langs 和
-H3SaveEditor.exe --selftest 11.GM1，都应为 rc=0 并列出 215 个英雄。
+H3SaveEditor.exe --selftest 11.GM1，都应为 rc=0。输出是「selftest: ok, N heroes in the save, M listed」：
+N 是存档里的英雄总数，M 是按当前筛选列出来的数量（默认不显示没有主人的英雄，所以 M 会小很多，
+test_town\111.GM1 那种全是无主人英雄的存档 M=0）。判断加载成不成功只看 N 和 rc，别看 M。
