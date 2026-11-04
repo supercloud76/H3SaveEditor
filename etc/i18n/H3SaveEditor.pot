@@ -65,9 +65,6 @@ msgstr ""
 msgid "Attack"
 msgstr ""
 
-msgid "Author: {0}"
-msgstr ""
-
 msgid "Available languages:"
 msgstr ""
 
@@ -251,6 +248,9 @@ msgid "Map"
 msgstr ""
 
 msgid "Mercury"
+msgstr ""
+
+msgid "Modified by: {0}"
 msgstr ""
 
 msgid "Modified from the implementation at {0}."

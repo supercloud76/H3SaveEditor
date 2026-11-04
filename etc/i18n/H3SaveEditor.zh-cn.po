@@ -62,9 +62,6 @@ msgstr "组装 {0}"
 msgid "Attack"
 msgstr "攻击"
 
-msgid "Author: {0}"
-msgstr "作者：{0}"
-
 msgid "Available languages:"
 msgstr "可用语言："
 
@@ -249,6 +246,9 @@ msgstr "地图"
 
 msgid "Mercury"
 msgstr "水银"
+
+msgid "Modified by: {0}"
+msgstr "修改者：{0}"
 
 msgid "Modified from the implementation at {0}."
 msgstr "本程序参考 {0} 的实现修改而来。"

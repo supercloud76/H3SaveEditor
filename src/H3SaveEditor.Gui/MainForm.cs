@@ -485,7 +485,6 @@ public class MainForm : Form
             "",
             I18n.T("Edit heroes, towns and player resources in Heroes 3 and HotA savegames."),
             I18n.TF("Modified from the implementation at {0}.", UpstreamUrl),
-            I18n.TF("Author: {0}", "supercloud"),
             "",
             // The rest is technical and stays the same in every language: these are the lines to paste
             // into a bug report when the interface text or a translated name looks wrong. The runtime
@@ -501,6 +500,10 @@ public class MainForm : Form
             var rel = Path.GetRelativePath(dir, path);
             lines.Add("  " + (rel.StartsWith("..", StringComparison.Ordinal) ? path : rel));
         }
+        // The credit for the changes goes last (user: 修改者：supercloud 放在最下面). The blank line keeps
+        // it from looking like one more entry in the file list above it.
+        lines.Add("");
+        lines.Add(I18n.TF("Modified by: {0}", "supercloud"));
         return lines;
     }
 

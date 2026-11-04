@@ -1,7 +1,7 @@
 # h3sed-cs
 
 《英雄无敌3》存档编辑器 h3sed 的 C# (.NET) 移植，只做 Windows 版。h3sed 的原版实现见
-https://github.com/suurjaak/h3sed （作者 supercloud），本程序是参考它的实现修改而来的。
+https://github.com/suurjaak/h3sed ，本程序是参考它的实现修改而来的（修改者 supercloud）。
 解析与写回跟 Python 原版逐字段、逐字节一致；界面用 WinForms，控件尺寸一律按显示器 DPI 相对计算。
 
 发行出来的可执行文件叫 H3SaveEditor.exe（图形界面）和 H3SaveEditor.cli.exe（命令行）。
@@ -107,7 +107,7 @@ H3SaveEditor.slnx 要 SDK 9.0.200 以上才读得了，用 9.0.103 时别拿它�
     H3SaveEditor.cli langs                                    列出可用语言和已挂载的翻译文件
     H3SaveEditor.cli i18n extract [-o FILE]                   从源码生成翻译模板
     H3SaveEditor.cli i18n update [FILE...]                    把新文案并入 .po，保留已有译文
-
+    
     --lang CODE       界面语言（en、zh）
     --po FILE         额外挂载一个翻译文件（.po 或 .mo），同语言后挂载的条目覆盖先前的
 
