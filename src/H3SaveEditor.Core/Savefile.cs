@@ -139,6 +139,9 @@ public sealed class Savefile
         }
         if (string.IsNullOrEmpty(VersionKey))
             throw new InvalidDataException(I18n.T("Not recognized as Heroes3 savefile of any supported game version."));
+        // The building rules the program shows have to be the ones that game uses, not the newest
+        // book: the same town can need different premises in HotA and in the original games.
+        GameData.ApplySaveVersion(VersionKey);
         VersionName = VersionKey.Split('/')[0];
         V = GameData.Get(VersionKey);
         if (VersionName == "ab")

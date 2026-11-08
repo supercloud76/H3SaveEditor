@@ -75,6 +75,13 @@ static class Program
                 var menusEnv = Environment.GetEnvironmentVariable("H3SED_ROW_MENUS");
                 if (!string.IsNullOrEmpty(menusEnv))
                     Console.Error.WriteLine("row-menus: " + form.TestRowMenus(menusEnv));
+                // H3SED_PREQ_VERSION=auto|sod|hota asks which building rule book is live, or switches to
+                // that game's book; the report names the edges the two books disagree about. It runs
+                // before the town hooks below, so the picture and the tree they print follow the choice.
+                var preVer = Environment.GetEnvironmentVariable("H3SED_PREQ_VERSION");
+                if (!string.IsNullOrEmpty(preVer))
+                    foreach (var line in form.TestPrereqTables(preVer).Split("\n"))
+                        Diag("preq-version: " + line);
                 // "H3SED_SHOT_TOWN=index" shows the garrison tab, "index:tab" picks any town tab.
                 var townEnv = Environment.GetEnvironmentVariable("H3SED_SHOT_TOWN");
                 if (!string.IsNullOrEmpty(townEnv))

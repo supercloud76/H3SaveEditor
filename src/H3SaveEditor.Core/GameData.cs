@@ -99,10 +99,32 @@ public sealed class TownBuildingTable
     public List<string> GenericDwellings = new();
     public Dictionary<int, List<string>> Specials = new();
     public Dictionary<int, List<string>> Dwellings = new();
-    /// <summary>Game prerequisites as race -&gt; building bit -&gt; bits that have to be built first,
+    /// <summary>Building prerequisites as race -&gt; building bit -&gt; bits that have to be built first,
     /// read from H3SaveEditor.json. The tables come from the 英雄世界 building trees, so a prerequisite
-    /// that the tables do not name is simply absent (an under-estimate, never a wrong demand).</summary>
+    /// that the tables do not name is simply absent (an under-estimate, never a wrong demand).
+    /// Horn of the Abyss moved several of them about, so both rule books are kept: "prereqs" in the
+    /// data file is the HotA book and "prereqs_classic" the one the original games used.</summary>
+    public Dictionary<int, Dictionary<int, int[]>> PrereqsHotA = new();
+    public Dictionary<int, Dictionary<int, int[]>> PrereqsClassic = new();
+
+    /// <summary>The rule book the rest of the program reads: the one that matches the open save.
+    /// <see cref="UseVersion"/> points it at one of the two tables and nothing else writes it.</summary>
     public Dictionary<int, Dictionary<int, int[]>> Prereqs = new();
+
+    /// <summary>True while the pre-HotA rule book is in use, so a diagnostic can name what it looked at.</summary>
+    public bool UsesClassicPrereqs { get; private set; }
+
+    /// <summary>Choose which rule book the town building rules follow. Horn of the Abyss (version key
+    /// "hota" or "hota/N") changed several prerequisites, so a HotA save has to use the HotA book and
+    /// every older save (roe, ab, sod, hc) the classic one. No version - nothing is open yet - keeps
+    /// the HotA book, which is what the program used before the two were separated.</summary>
+    public void UseVersion(string versionKey)
+    {
+        bool classic = versionKey.Length > 0 && !versionKey.StartsWith("hota", StringComparison.Ordinal);
+        Prereqs = classic ? PrereqsClassic : PrereqsHotA;
+        UsesClassicPrereqs = classic;
+    }
+
     /// <summary>Per-race renames of the shared standard structure slots (0-18), for towns that
     /// reuse a bit the classic tables label differently (Bulwark bit 18 is Hay Bins, not a ship).</summary>
     public Dictionary<int, Dictionary<int, string>> CommonOverrides = new();
@@ -250,6 +272,11 @@ public static class GameData
 {
     /// <summary>Loaded once with the version tables; shared by every version.</summary>
     public static TownBuildingTable TownBuildings { get; private set; } = new();
+
+    /// <summary>Point the town building rules at the rule book of the save that was opened, so the
+    /// Buildings tab follows the game that wrote the file. Savefile calls it once the version is known.</summary>
+    public static void ApplySaveVersion(string versionKey) => TownBuildings.UseVersion(versionKey);
+
     private static Dictionary<string, VersionData>? _versions;
     public static IReadOnlyDictionary<string, VersionData> Versions => Load();
 
@@ -335,14 +362,8 @@ public static class GameData
         if (e.TryGetProperty("generic_dwellings", out var g)) t.GenericDwellings = StrList(g);
         ReadRaceLists(El(e, "specials"), t.Specials);
         ReadRaceLists(El(e, "dwellings"), t.Dwellings);
-        if (e.TryGetProperty("prereqs", out var pr))
-            foreach (var race in pr.EnumerateObject())
-            {
-                var map = new Dictionary<int, int[]>();
-                foreach (var b in race.Value.EnumerateObject())
-                    map[int.Parse(b.Name)] = b.Value.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-                t.Prereqs[int.Parse(race.Name)] = map;
-            }
+        if (e.TryGetProperty("prereqs", out var pr)) ReadPrereqs(pr, t.PrereqsHotA);
+        if (e.TryGetProperty("prereqs_classic", out var pc)) ReadPrereqs(pc, t.PrereqsClassic);
         if (e.TryGetProperty("common_overrides", out var co))
             foreach (var race in co.EnumerateObject())
             {
@@ -351,7 +372,22 @@ public static class GameData
                     map[int.Parse(b.Name)] = b.Value.GetString() ?? "";
                 t.CommonOverrides[int.Parse(race.Name)] = map;
             }
+        // An older data file has only the HotA half; using it as the classic book too is what it
+        // meant before the two existed, and it beats leaving an old save without any rules at all.
+        if (t.PrereqsClassic.Count == 0) t.PrereqsClassic = t.PrereqsHotA;
+        t.UseVersion("");
         return t;
+    }
+
+    private static void ReadPrereqs(JsonElement e, Dictionary<int, Dictionary<int, int[]>> into)
+    {
+        foreach (var race in e.EnumerateObject())
+        {
+            var map = new Dictionary<int, int[]>();
+            foreach (var b in race.Value.EnumerateObject())
+                map[int.Parse(b.Name)] = b.Value.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+            into[int.Parse(race.Name)] = map;
+        }
     }
 
     private static void ReadRaceLists(JsonElement e, Dictionary<int, List<string>> into)

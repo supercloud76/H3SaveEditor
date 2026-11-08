@@ -3387,6 +3387,23 @@ public class MainForm : Form
                " placed=" + BuildingGraph.PlacedBoxes + "\n" + string.Join("\n", lines);
     }
 
+    /// <summary>Hook: report which building rule book is live and, unless asked for auto, switch it
+    /// to another game version. The report lists the edges the two books disagree about, so a check can
+    /// see both the automatic choice made for the open save and the result of a chosen version. The
+    /// town picture and the tree built after this call follow whichever book is live.</summary>
+    public string TestPrereqTables(string versionKey)
+    {
+        var tb = GameData.TownBuildings;
+        if (versionKey.Trim() != "auto") tb.UseVersion(versionKey.Trim());
+        // Race:bit pairs where the HotA book and the original one state different premises. Reading
+        // them back is what proves the choice works; the numbers are the save-format building bits.
+        var probes = new (int Race, int Bit)[] { (1, 36), (2, 34), (2, 35), (2, 41), (3, 41), (5, 36), (8, 37) };
+        var lines = probes.Select(p => "  " + p.Race + ":" + p.Bit + "=[" +
+            string.Join(",", tb.Prereqs.TryGetValue(p.Race, out var m) && m.TryGetValue(p.Bit, out var ps) ? ps : Array.Empty<int>()) + "]");
+        return "asked=" + versionKey + " save_version=" + (Sf?.VersionKey ?? "-") +
+               " classic=" + tb.UsesClassicPrereqs + "\n" + string.Join("\n", lines);
+    }
+
     // ---------------- army editor control ----------------
 
     private sealed class ArmyEditor : TableLayoutPanel
