@@ -1,4 +1,4 @@
-﻿using H3SaveEditor.Core;
+using H3SaveEditor.Core;
 using System.Collections;
 using System.Globalization;
 
@@ -115,19 +115,10 @@ public class MainForm : Form
     private readonly List<string> SpellBoxEn = new();
     private readonly Button BtnSpellAll = new() { AutoSize = true }, BtnSpellClear = new() { AutoSize = true };
 
-    // town buildings tab: one checkbox tree. Every node carries its building bit in Tag, so a click on a
-    // box can be turned back into that bit and written to the save.
-    private readonly TreeView BuildingTree = new()
-    {
-        CheckBoxes = true, HideSelection = false, ShowLines = true, ShowRootLines = true, ItemHeight = S(24),
-    };
-    private readonly Dictionary<int, TreeNode> BuildingNodes = new();
-    private Town? BuildingTreeTown;
-    // on while the tree is filled from the save, so the check handler does not read that as a click
-    private bool TreeSync;
+    // town buildings tab: the whole building tree of one town in one picture, where each box is a building
+    // and the checkbox inside it is what stands in the save. The bit last clicked is remembered by number,
+    // because building or demolishing something redraws the picture from the save and that would lose it.
     private readonly Label BuildingNote = new() { AutoSize = true };
-    // Cause-chain panel next to the tree. The bit it shows is remembered by number, because building or
-    // demolishing something rebuilds the tree and with it the selection.
     private readonly BuildingGraphView BuildingGraph = new();
     private int BuildingGraphBit = -1;
     private Town? BuildingGraphTown;
@@ -955,8 +946,8 @@ public class MainForm : Form
         TownTabs.TabPages.Add(gar);
 
         var bld = new TabPage(I18n.T("Buildings")) { Padding = new Padding(S(10)) };
-        var bldGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
-        foreach (float w in new[] { 58f, 42f }) bldGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, w));
+        var bldGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        bldGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -964,55 +955,33 @@ public class MainForm : Form
         BuildingNote.Text = BuildingNoteText;
         BuildingNote.Dock = DockStyle.Fill;
         bldGrid.Controls.Add(BuildingNote, 0, 0);
-        bldGrid.SetColumnSpan(BuildingNote, 2);
-        var treeTitle = new Label { Text = I18n.T("Buildings of this town"), AutoSize = true, Font = new Font(BuildingTree.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
-        var graphTitle = new Label { Text = I18n.T("Cause chain of the selected building"), AutoSize = true, Font = new Font(BuildingGraph.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
-        bldGrid.Controls.Add(treeTitle, 0, 1);
-        bldGrid.Controls.Add(graphTitle, 1, 1);
-        // What the two colours of the picture mean, written under the picture that uses them: green is
-        // standing in the save, red is not, and the thick dark edge marks the one that is selected.
+        var graphTitle = new Label { Text = I18n.T("All the buildings of this town"), AutoSize = true, Font = new Font(BuildingGraph.Font, FontStyle.Bold), Margin = new Padding(S(2), S(6), S(2), S(2)) };
+        bldGrid.Controls.Add(graphTitle, 0, 1);
+        // What the picture means, written above it: the box inside a name is a checkbox, and the fill colour
+        // is the kind of building. Those are the two things a box says, and nothing else.
         var bldLegend = new Label
         {
-            Text = I18n.T("Legend: a green box is already built; a red box is not built yet; the box with the thick dark edge is the one selected."),
+            Text = I18n.T("The box inside each name is a checkbox: ticked means the building stands in the save. Click a box to build or demolish that building. The fill colour says what kind of building it is."),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(S(2), S(0), S(2), S(4))
         };
-        bldGrid.Controls.Add(bldLegend, 1, 2);
-        // A tree rather than three lists: one town's whole build order then reads top to bottom, with every
-        // building under the one that has to come first. The names are long ("灯塔 （地图未开放）"), so the
-        // tree gets the wider of the two columns.
-        BuildingTree.Dock = DockStyle.Fill;
-        BuildingTree.AfterCheck += OnBuildingNodeCheck;
-        BuildingTree.AfterSelect += (_, _) => ShowBuildingGraph();
-        bldGrid.Controls.Add(BuildingTree, 0, 3);
+        bldGrid.Controls.Add(bldLegend, 0, 2);
+        // The whole town's build order in one picture, the way the rule books print it. Clicking a box is the
+        // edit itself, so there is nothing to select first and no second panel to keep in step with it.
         BuildingGraph.Dock = DockStyle.Fill;
-        // Clicking a box in the picture moves the tree to the same building; both panels then talk about
-        // the one the user pointed at.
-        BuildingGraph.NodeClicked += SelectBuilding;
-        bldGrid.Controls.Add(BuildingGraph, 1, 3);
+        BuildingGraph.NodeClicked += OnBuildingBoxClicked;
+        bldGrid.Controls.Add(BuildingGraph, 0, 3);
         bld.Controls.Add(bldGrid);
         TownTabs.TabPages.Add(bld);
     }
 
-    /// <summary>Move the tree to one building, reached from a click on its box in the picture: the user
-    /// just said which building they are looking at, so both panels follow it.</summary>
-    private void SelectBuilding(int bit)
+    /// <summary>A box in the picture was clicked. The box is the building, so the click builds or demolishes
+    /// it, and what stands in the save right now decides which of the two the click means.</summary>
+    private void OnBuildingBoxClicked(int bit)
     {
-        if (BuildingNodes.TryGetValue(bit, out var node))
-        {
-            BuildingTree.SelectedNode = node;
-            node.EnsureVisible();
-        }
-        BuildingGraphBit = bit;
-        ShowBuildingGraph();
-    }
-
-    /// <summary>A box in the plain tree was clicked.</summary>
-    private void OnBuildingNodeCheck(object? sender, TreeViewEventArgs e)
-    {
-        if (TreeSync || Loading || e.Node?.Tag is not int bit) return;
-        ApplyBuildingToggle(bit, e.Node.Checked);
+        if (Loading || CurrentTown == null) return;
+        ApplyBuildingToggle(bit, !Town.Standing(CurrentTown.Buildings, bit));
     }
 
     /// <summary>The one place that writes a building to the save, reached from either tree: build that
@@ -1069,73 +1038,22 @@ public class MainForm : Form
             StatusLabel.Text = ticked ? I18n.TF("Also built: {0}", joined) : I18n.TF("Also removed: {0}", joined);
     }
 
-    /// <summary>Show the buildings of one town as one checkbox forest: the roots are the buildings that
-    /// need nothing else, and every other building sits under the one that has to be built first. The
-    /// boxes carry the save, so they are filled with the guard on and only a real click reaches the
-    /// handler. Expansion and selection are put back afterwards, because the text of a node changes
-    /// whenever anything is built or demolished.</summary>
+    /// <summary>Show the buildings of one town as the whole building tree of that town. The boxes carry the
+    /// save, so the picture is drawn from the save again whenever anything is built or demolished; the bit the
+    /// user last clicked stays marked out, because redrawing the picture would otherwise lose it.</summary>
     private void RefreshBuildings(Town? town)
     {
-        bool fresh = !ReferenceEquals(BuildingTreeTown, town);
-        var expanded = new HashSet<int>();
-        if (fresh) { BuildingTreeTown = town; BuildingGraphBit = -1; }
-        else foreach (var (bit, node) in BuildingNodes) if (node.IsExpanded) expanded.Add(bit);
-
-        var (standard, special, dwell) = BuildingBitsOf(town);
-        var all = standard.Concat(special).Concat(dwell).Distinct().ToList();
-        int race = town?.Profile.Type ?? -1;
-        long mask = town?.Buildings ?? 0, avail = town?.BuildingsAvail ?? 0;
-        var (roots, children) = GameData.TownBuildings.ForestTree(race, all);
-        TreeSync = true;
-        try
+        if (!ReferenceEquals(BuildingGraphTown, town))
         {
-            BuildingTree.BeginUpdate();
-            try
-            {
-                BuildingTree.Nodes.Clear();
-                BuildingNodes.Clear();
-                foreach (var r in roots) AddBuildingNode(r, BuildingTree.Nodes, BuildingNodes, race, mask, children);
-                // A building whose premises only lead through a premise cycle ends up in no subtree; it
-                // still has to stay reachable.
-                foreach (var b in all)
-                    if (!BuildingNodes.ContainsKey(b)) AddBuildingNode(b, BuildingTree.Nodes, BuildingNodes, race, mask, children);
-                if (fresh) BuildingTree.ExpandAll();
-                else foreach (var b in expanded)
-                    if (BuildingNodes.TryGetValue(b, out var open)) open.Expand();
-            }
-            finally { BuildingTree.EndUpdate(); }
+            BuildingGraphTown = town;
+            BuildingGraphBit = -1;
         }
-        finally { TreeSync = false; }
-
         bool editable = town != null && town.BuildingsOff >= 0;
-        BuildingTree.Enabled = editable;
+        BuildingGraph.Enabled = editable;
         BuildingNote.Text = editable
             ? BuildingNoteText
             : I18n.T("This game version does not store town buildings in a readable form.");
-
-        // Rebuilding drops the selection, so the highlight goes back to the building the user last acted
-        // on and the cause-chain panel is redrawn for it. The panel is filled here rather than from
-        // AfterSelect: that event only fires once the control has a real window, and the panel must follow
-        // the click either way.
-        if (BuildingGraphBit >= 0 && BuildingNodes.TryGetValue(BuildingGraphBit, out var keep))
-            BuildingTree.SelectedNode = keep;
         ShowBuildingGraph();
-    }
-
-    /// <summary>One node together with its whole subtree. The map doubles as the "already placed" set: a
-    /// premise cycle would otherwise send a building back into its own subtree.</summary>
-    private void AddBuildingNode(int bit, TreeNodeCollection parent, Dictionary<int, TreeNode> nodes, int race,
-                                 long mask, Dictionary<int, List<int>> children)
-    {
-        if (nodes.ContainsKey(bit)) return;
-        // A stage that a higher stage replaced counts as built: 魔法行会 4 or an upgraded dwelling took its
-        // flag away, but the building is standing, and the tree has to say so.
-        bool standing = Town.Standing(mask, bit);
-        var node = new TreeNode(BuildingLabel(bit, mask, race)) { Tag = bit, Checked = standing };
-        parent.Add(node);
-        nodes[bit] = node;
-        if (children.TryGetValue(bit, out var kids))
-            foreach (var k in kids.OrderBy(x => x)) AddBuildingNode(k, node.Nodes, nodes, race, mask, children);
     }
 
     /// <summary>
@@ -1196,80 +1114,143 @@ public class MainForm : Form
         return name;
     }
 
+    /// <summary>The English table name for one building bit, or null when no table names it. That name is
+    /// what the display name is looked up from, and it is also what says what kind of a building a box is.</summary>
+    private static string? BuildingEnglishName(int race, int bit)
+    {
+        var t = GameData.TownBuildings;
+        if (t.CommonOverrides.TryGetValue(race, out var ov) && ov.TryGetValue(bit, out var ovr)) return ovr;
+        if (bit >= 0 && bit < t.Common.Count) return t.Common[bit];
+        if (bit >= 19 && bit <= 28 && t.Specials.TryGetValue(race, out var sp) && bit - 19 < sp.Count) return sp[bit - 19];
+        if (bit >= 30 && bit < 44)
+        {
+            var dw = t.Dwellings.TryGetValue(race, out var dl) ? dl : t.GenericDwellings;
+            if (bit - 30 < dw.Count) return dw[bit - 30];
+        }
+        return null;
+    }
+
     /// <summary>Display name for any building bit, needed when a row names its prerequisites.</summary>
     private static string BuildingBitName(int race, int bit)
     {
-        var t = GameData.TownBuildings;
-        string? en = null;
-        if (t.CommonOverrides.TryGetValue(race, out var ov) && ov.TryGetValue(bit, out var ovr)) en = ovr;
-        else if (bit >= 0 && bit < t.Common.Count) en = t.Common[bit];
-        else if (bit >= 19 && bit <= 28 && t.Specials.TryGetValue(race, out var sp) && bit - 19 < sp.Count) en = sp[bit - 19];
-        else if (bit >= 30 && bit < 44)
-        {
-            var dw = t.Dwellings.TryGetValue(race, out var dl) ? dl : t.GenericDwellings;
-            if (bit - 30 < dw.Count) en = dw[bit - 30];
-        }
+        string? en = BuildingEnglishName(race, bit);
         return en is { Length: > 0 } ? DataNames.Display("building", en) : I18n.TF("Building {0}", bit);
     }
 
-    /// <summary>Draw the picture of the building selected in the tree: everything that has to exist before
-    /// it, with an arrow to what needs it, ending at that building. Nothing above the level the user
-    /// clicked into is left out and nothing past it is added.</summary>
+    /// <summary>Draw every building the current town can have: each one a box with a checkbox in it, and an
+    /// arrow only from the buildings that have to exist first. This is what the buildings tab shows, and it
+    /// is filled here rather than from a click handler so that the picture follows opening a town, changing
+    /// to another one, or building anything, whether or not the control has a window of its own yet.</summary>
     private void ShowBuildingGraph()
     {
-        if (!ReferenceEquals(BuildingGraphTown, CurrentTown))
-        {
-            BuildingGraphTown = CurrentTown;
-            BuildingGraphBit = -1;
-        }
-        int pick = SelectedBuildingBit();
-        if (pick < 0 && BuildingGraphBit >= 0 && BuildingNodes.ContainsKey(BuildingGraphBit)) pick = BuildingGraphBit;
-        else if (pick >= 0) BuildingGraphBit = pick;
-
-        if (CurrentTown == null || pick < 0)
+        if (CurrentTown == null)
         {
             GraphItems = new();
             GraphEdges = new();
-            BuildingGraph.ShowModel(GraphItems, GraphEdges, I18n.T("Pick a building on the left to see what has to be built before it."));
+            BuildingGraph.ShowModel(GraphItems, GraphEdges, I18n.T("Open a town to see all of its buildings."));
             return;
         }
         int race = CurrentTown.Profile.Type ?? -1;
-        (GraphItems, GraphEdges) = BuildGraphModel(race, CurrentTown.Buildings, pick);
+        var (standard, special, dwell) = BuildingBitsOf(CurrentTown);
+        var bits = standard.Concat(special).Concat(dwell).Distinct().ToList();
+        (GraphItems, GraphEdges) = BuildTownGraph(race, CurrentTown.Buildings, bits, BuildingGraphBit);
         BuildingGraph.ShowModel(GraphItems, GraphEdges, "");
     }
 
-    /// <summary>Everything that has to exist before one building, as boxes and arrows. A building's level is
-    /// one past the deepest thing it needs, so the picked building lands at the bottom and the rows above
-    /// it are the order it can be built in; the rounds are capped at the size of the set, which keeps a
-    /// premise cycle from running forever. Shared prerequisites appear once with two arrows out of them,
-    /// which is what a picture is for - the list version had to name them twice.</summary>
-    private (List<BuildingGraphView.Node>, List<(int From, int To)>) BuildGraphModel(int race, long mask, int pick)
+    /// <summary>One town's whole building tree as boxes and arrows.
+    ///
+    /// An arrow is drawn only from a building that is truly needed and cannot be reached by way of another
+    /// premise of the same building. That is the transitive reduction, and it is what keeps the picture free
+    /// of the extra lines a plain premise list would draw: a Castle already needs the Fortress, which already
+    /// needs the Fort, so the rule books draw no arrow from the Castle to the Fort, and neither does this.
+    ///
+    /// A row is one deeper than the deepest row any of its premises sits in, so every arrow points down and
+    /// the rows read as the order a town can be built in. The two stages of a creature dwelling share a row,
+    /// because that is how the town screen shows them, and it is what keeps a whole town to a handful of rows
+    /// instead of dozens; the upgraded stage comes on the left of the stage it replaces, as it does there.</summary>
+    private static (List<BuildingGraphView.Node>, List<(int From, int To)>) BuildTownGraph(
+        int race, long mask, List<int> bits, int pick)
     {
         var tb = GameData.TownBuildings;
-        var set = new List<int> { pick };
-        for (int i = 0; i < set.Count; i++)
-            foreach (var p in tb.DirectPremises(race, set[i]))
-                if (!set.Contains(p)) set.Add(p);
-        var level = set.ToDictionary(b => b, _ => 0);
-        for (int round = 0; round < set.Count; round++)
+        var inside = new HashSet<int>(bits);
+        var premises = bits.ToDictionary(b => b,
+            b => tb.DirectPremises(race, b).Where(p => p != b && inside.Contains(p)).Distinct().OrderBy(x => x).ToList());
+
+        // Whether one premise is already reached by walking down through the other premises of the same
+        // building. The "seen" set stops a premise cycle from walking forever.
+        bool Reaches(int from, int target, HashSet<int> seen)
+        {
+            if (!seen.Add(from)) return false;
+            foreach (var p in premises[from])
+                if (p == target || Reaches(p, target, seen)) return true;
+            return false;
+        }
+
+        var edges = new List<(int From, int To)>();
+        foreach (var b in bits.OrderBy(x => x))
+            foreach (var p in premises[b])
+            {
+                if (premises[b].Any(q => q != p && Reaches(q, p, new HashSet<int>()))) continue;
+                if (!edges.Contains((p, b))) edges.Add((p, b));
+            }
+
+        // The two stages of a creature dwelling are one thing as far as the rows go. Only a two-stage chain
+        // is such a pair: a hall, a fort or a guild stage stands on its own and each gets its own row, which
+        // is how the rule books print those.
+        int GroupOf(int bit)
+        {
+            var chain = Town.BuildingChainOf(bit).Where(inside.Contains).Distinct().ToList();
+            return chain.Count == 2 && chain.Contains(bit) ? chain.Min() : bit;
+        }
+        var group = bits.ToDictionary(b => b, GroupOf);
+        var members = group.GroupBy(kv => kv.Value)
+                          .ToDictionary(g => g.Key, g => g.Select(kv => kv.Key).OrderBy(x => x).ToList());
+
+        var level = members.Keys.ToDictionary(lead => lead, _ => 0);
+        for (int round = 0; round <= members.Count; round++)
         {
             bool moved = false;
-            foreach (var b in set)
+            foreach (var lead in members.Keys.OrderBy(x => x))
             {
                 int want = 0;
-                foreach (var p in tb.DirectPremises(race, b))
-                    if (level.TryGetValue(p, out var deep)) want = Math.Max(want, deep + 1);
-                if (want > level[b]) { level[b] = want; moved = true; }
+                foreach (var b in members[lead])
+                    foreach (var p in premises[b])
+                        // A premise that is the other stage of one's own pair belongs to this row, not one
+                        // above it.
+                        if (group[p] != lead && level.TryGetValue(group[p], out var deep)) want = Math.Max(want, deep + 1);
+                if (want > level[lead]) { level[lead] = want; moved = true; }
             }
             if (!moved) break;
         }
-        var edges = new List<(int From, int To)>();
-        foreach (var b in set.OrderBy(x => x))
-            foreach (var p in tb.DirectPremises(race, b).OrderBy(x => x))
-                if (set.Contains(p) && !edges.Contains((p, b))) edges.Add((p, b));
-        var nodes = set.Select(b => new BuildingGraphView.Node(b, level[b], BuildingBitName(race, b),
-                                                            Town.Standing(mask, b), b == pick))
-                       .OrderBy(n => n.Level).ThenBy(n => n.Bit).ToList();
+
+        // What a box is filled with. The groups are the ones the rule-book trees colour, so a coloured blob
+        // means the same kind of building a player recognises from the town screen.
+        BuildingGraphView.Kind KindOf(int bit)
+        {
+            string en = BuildingEnglishName(race, bit) ?? "";
+            if (en.IndexOf("Grail", StringComparison.OrdinalIgnoreCase) >= 0) return BuildingGraphView.Kind.Root;
+            if (bit >= 0 && bit <= 4) return BuildingGraphView.Kind.Guild;
+            if (bit == 5 || bit == 11 || bit == 12 || bit == 13) return BuildingGraphView.Kind.Hall;
+            if (bit >= 7 && bit <= 9) return BuildingGraphView.Kind.Defence;
+            if (bit == 10) return BuildingGraphView.Kind.Root;
+            if (bit == 14 || bit == 15) return BuildingGraphView.Kind.Market;
+            if (bit == 6 || (bit >= 16 && bit <= 18)) return BuildingGraphView.Kind.Craft;
+            if (bit >= 30 && bit <= 43) return BuildingGraphView.Kind.Dwelling;
+            return BuildingGraphView.Kind.Special;
+        }
+
+        // Inside a pair the upgraded stage comes first, so it lands to the left of the stage it replaces.
+        int RankWithinGroup(int bit)
+        {
+            var grp = members[group[bit]];
+            return grp.Count > 1 && bit == grp.Max() ? 0 : 1;
+        }
+
+        var nodes = bits
+            .Select(b => new BuildingGraphView.Node(b, level[group[b]], BuildingBitName(race, b),
+                Town.Standing(mask, b), b == pick, KindOf(b)))
+            .OrderBy(n => n.Level).ThenBy(n => group[n.Bit]).ThenBy(n => RankWithinGroup(n.Bit)).ThenBy(n => n.Bit)
+            .ToList();
         return (nodes, edges);
     }
 
@@ -1305,12 +1286,9 @@ public class MainForm : Form
         return roots.Select(Node).ToList();
     }
 
-    /// <summary>The building selected in the tree, by its bit number, or -1 when nothing is selected.</summary>
-    private int SelectedBuildingBit() => BuildingTree.SelectedNode?.Tag is int bit ? bit : -1;
-
-    /// <summary>The text above the tree and the picture; one literal, because the message extractor only
-    /// joins a couple of continued string parts.</summary>
-    private static string BuildingNoteText => I18n.T("Tick a building to construct it, clear it to demolish. An upgrade replaces the stage below it. Missing prerequisites are built automatically; demolishing a building removes what needs it. Each building is indented under the one that has to be built first.");
+    /// <summary>The text above the picture; one literal, because the message extractor only joins a couple of
+    /// continued string parts.</summary>
+    private static string BuildingNoteText => I18n.T("Click a building in the picture to build it, or click it again to demolish it. An upgrade replaces the stage below it. Missing prerequisites are built automatically; demolishing a building removes what needs it.");
 
     // ---------------- per-file data setup ----------------
 
@@ -3321,10 +3299,10 @@ public class MainForm : Form
     public void TestRenderGraph(string path, int width, int height, int scrollX, int scrollY)
         => BuildingGraph.TestRender(path, width, height, scrollX, scrollY);
 
-    /// <summary>Hook: print the boxes and levels of the picture drawn for one building, or, with ":down",
-    /// the model's dependents, or, with ":geom", whether that picture is laid out the way it should be
-    /// ("townIndex:bit[:down|:geom]"). The default prints exactly what the picture is built from, so a level
-    /// placed wrongly or an arrow missing fails here.</summary>
+    /// <summary>Hook: print the boxes and rows of a town's whole picture, with one bit marked out, or, with
+    /// ":down", the model's dependents, or, with ":geom", whether that picture is laid out the way it should
+    /// be ("townIndex:bit[:down|:geom]"). The default prints exactly what the picture is built from, so a
+    /// row placed wrongly or an arrow missing fails here.</summary>
     public string TestBuildingGraph(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
@@ -3333,9 +3311,9 @@ public class MainForm : Form
         var town = Sf.Towns[int.Parse(parts[0])];
         ShowTown(town);
         int bit = int.Parse(parts[1]), race = town.Profile.Type ?? -1;
-        // Selecting the node is what fills the picture, so a fault in that code fails here and not only
-        // when the user clicks. ":down" checks the table walk itself.
-        if (BuildingNodes.TryGetValue(bit, out var picked)) BuildingTree.SelectedNode = picked;
+        // The bit is only marked out now, since the picture always holds the whole town. Drawing it is what
+        // fills the model, so a fault in that code fails here and not only when the user looks.
+        BuildingGraphBit = bit;
         ShowBuildingGraph();
         // Building the picture's window belongs to what is being tested: reading Handle does it now rather
         // than on the next paint, so a failure lands in the test output instead of in a dialog.
@@ -3358,8 +3336,8 @@ public class MainForm : Form
                " placed=" + placed + " edges=" + GraphEdges.Count + "\n" + GraphLines();
     }
 
-    /// <summary>Hook: drive the real check handler of one node, so the auto-build and the demolition
-    /// cascade run as they do under the mouse ("townIndex:bit[:off]").</summary>
+    /// <summary>Hook: run the click of one box in the picture, so the automatic building of premises and the
+    /// demolition cascade run exactly as they do under the mouse ("townIndex:bit[:off]").</summary>
     public string TestClickBuilding(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
@@ -3368,15 +3346,12 @@ public class MainForm : Form
         TestSelectTown(int.Parse(parts[0]), 2);
         int bit = int.Parse(parts[1]);
         bool on = parts.Length < 3 || parts[2] != "off";
-        if (BuildingNodes.TryGetValue(bit, out var node))
-        {
-            node.Checked = on;      // raises AfterCheck, which runs the real click handler
-            // The picture must follow the click, not only an explicit selection change, and the boxes it
-            // now holds are part of what has to stay right.
-            return "bit " + bit + (on ? " on" : " off") + " built=" + CurrentTown!.Buildings.ToString("X16") +
-                   " boxes=" + GraphItems.Count + " status=" + StatusLabel.Text + "\n" + GraphLines();
-        }
-        throw new InvalidOperationException("no row for bit " + bit);
+        if (!GraphItems.Any(n => n.Bit == bit)) throw new InvalidOperationException("no box for bit " + bit);
+        ApplyBuildingToggle(bit, on);
+        // The picture has to follow the click, and the boxes it holds afterwards are part of what has to
+        // stay right.
+        return "bit " + bit + (on ? " on" : " off") + " built=" + CurrentTown!.Buildings.ToString("X16") +
+               " boxes=" + GraphItems.Count + " status=" + StatusLabel.Text + "\n" + GraphLines();
     }
 
     /// <summary>Hook: report the premises of one bit and the mask after building them and it ("townIndex:bit").</summary>
@@ -3396,26 +3371,20 @@ public class MainForm : Form
                "] needs_removal=[" + string.Join(",", deps) + "] built=" + town.Buildings.ToString("X16");
     }
 
-    /// <summary>Hook: print the checkbox tree of one town as indented text, one line per node with its bit
-    /// and box state ("townIndex"). This is the tree the user sees, not the model behind it, so a wrong
-    /// nesting fails here instead of only on screen.</summary>
+    /// <summary>Hook: print every box of one town's building picture as text, one line per box with its row,
+    /// bit and box state ("townIndex"). This is the picture the user sees, not the tables behind it, so a
+    /// building put in the wrong row or a box that is not ticked fails here instead of only on screen.</summary>
     public string TestBuildingTree(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
         TestSelectTown(int.Parse(spec), 2);
-        var lines = new List<string>();
-        void Flat(TreeNode n, int depth)
-        {
-            lines.Add(new string('.', depth * 2) + (n.Checked ? "[x] " : "[ ] ") + (n.Tag as int? ?? -1) + " " + n.Text);
-            foreach (TreeNode child in n.Nodes) Flat(child, depth + 1);
-        }
-        foreach (TreeNode n in BuildingTree.Nodes) Flat(n, 0);
-        // The picture next to it is reported too: the boxes it placed show that the data reached the
-        // drawing code rather than stopping in the model.
-        return CurrentTown?.Name + " nodes=" + BuildingNodes.Count + " roots=" + BuildingTree.Nodes.Count +
-               " graph_boxes=" + BuildingGraph.PlacedBoxes +
-               " expanded=" + (BuildingTree.Nodes.Count > 0 && BuildingTree.Nodes[0].IsExpanded) + "\n" +
-               string.Join("\n", lines);
+        var lines = GraphItems
+            .OrderBy(n => n.Level).ThenBy(n => n.Bit)
+            .Select(n => new string('.', n.Level) + (n.Built ? "[x] " : "[ ] ") + n.Bit + " " + n.Name);
+        // The picture itself is reported too: the boxes it placed show the data reached the drawing code
+        // rather than stopping in the model.
+        return CurrentTown?.Name + " boxes=" + GraphItems.Count + " edges=" + GraphEdges.Count +
+               " placed=" + BuildingGraph.PlacedBoxes + "\n" + string.Join("\n", lines);
     }
 
     // ---------------- army editor control ----------------
@@ -3738,3 +3707,5 @@ public class MainForm : Form
         }
     }
 }
+
+

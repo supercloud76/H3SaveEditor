@@ -614,3 +614,21 @@ msgstr "{0} 已被 {1} 替代，请先取消 {1}。"
 msgid "{0} | version {1} | {2} heroes, {3} towns | saved {4}, {5}"
 msgstr "{0} | 版本 {1} | 英雄 {2} 名，城镇 {3} 个 | 保存于 {4}，{5}"
 
+
+msgid "All the buildings of this town"
+msgstr "本城的全部建筑"
+
+msgid "The box inside each name is a checkbox: ticked means the building stands "
+"in the save. Click a box to build or demolish that building. The fill "
+"colour says what kind of building it is."
+msgstr "每个名称里面的小方框是复选框：勾选表示该建筑已存在于存档中。点击小方框可建造或拆除该建筑。填充颜色表示建筑的种类。"
+
+msgid "Click a building in the picture to build it, or click it again to "
+"demolish it. An upgrade replaces the stage below it. Missing "
+"prerequisites are built automatically; demolishing a building removes "
+"what needs it."
+msgstr "点击图中的建筑即建造它，再次点击则拆除。升级会取代它下面的阶段。缺少的前置建筑会自动建造；拆除建筑会同时移除依赖它的建筑。"
+
+msgid "Open a town to see all of its buildings."
+msgstr "打开一个城镇即可查看它的全部建筑。"
+
