@@ -440,10 +440,15 @@ public sealed class Town : NamedEntity
 
     // Chains where the game keeps only the highest built stage: building the next one clears the
     // previous, and demolishing one falls back to the stage below.
+    //
+    // Bit 18 is left out on purpose. The game sets it as its own "a ship was built here" note, the
+    // player never builds or demolishes it, and no screen offers it as a row; in 壁垒 (Bulwark) that
+    // same bit is the 草料棚 (Hay Bins) structure. Pairing it with the shipyard as a stage of one
+    // group would draw the shipyard because 草料棚 stands, and ask 草料棚 to be built before the
+    // shipyard.
     private static readonly int[][] BuildingChains =
     {
         new[] { 0, 1, 2, 3, 4 },      // mage guild levels
-        new[] { 6, 18 },              // shipyard, shipyard with a built ship
         new[] { 7, 8, 9 },            // fort, citadel, castle
         new[] { 10, 11, 12, 13 },     // village hall, town hall, city hall, capitol
     };

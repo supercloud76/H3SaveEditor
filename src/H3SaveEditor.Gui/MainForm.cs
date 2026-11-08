@@ -1078,24 +1078,28 @@ public class MainForm : Form
         return (Rows(standard), Rows(special), Rows(dwell));
     }
 
-    /// <summary>Which building bits a town has rows for: the three groups from the tables, plus any set
-    /// bit no table names. The row lists and the one-picture graph both come from this, so the two can
-    /// never disagree about which buildings the town has.</summary>
+    /// <summary>Which building bits a town has rows for: the three groups from the tables, less the slots
+    /// that are not buildings of this town (see TownBuildingTable.HiddenBits). A set bit that no table
+    /// names is left out too: hotA 1.6 and later fill more of those slots than the tables cover, and a
+    /// box reading only "建筑 27" is noise in a picture whose job is to show what can be built. The save
+    /// keeps the bit either way, so the mask is still written back unchanged. The row lists and the
+    /// one-picture graph both come from this, so the two can never disagree about which buildings the
+    /// town has.</summary>
     private static (List<int> Standard, List<int> Special, List<int> Dwellings) BuildingBitsOf(Town? town)
     {
         var t = GameData.TownBuildings;
         int race = town?.Profile.Type ?? -1;
-        var standard = Enumerable.Range(0, t.Common.Count).Where(i => t.Common[i].Length > 0).ToList();
+        var hidden = t.HiddenBits(race);
+        var standard = Enumerable.Range(0, t.Common.Count)
+            .Where(i => t.Common[i].Length > 0 && !hidden.Contains(i)).ToList();
         var special = new List<int>();
         if (t.Specials.TryGetValue(race, out var sp))
-            for (int i = 0; i < sp.Count; i++) if (sp[i].Length > 0) special.Add(19 + i);
+            for (int i = 0; i < sp.Count; i++)
+                if (sp[i].Length > 0 && !hidden.Contains(19 + i)) special.Add(19 + i);
         var dw = t.Dwellings.TryGetValue(race, out var dl) ? dl : t.GenericDwellings;
-        var dwell = Enumerable.Range(0, Math.Min(dw.Count, 14)).Where(i => dw[i].Length > 0).Select(i => 30 + i).ToList();
+        var dwell = Enumerable.Range(0, Math.Min(dw.Count, 14))
+            .Where(i => dw[i].Length > 0 && !hidden.Contains(30 + i)).Select(i => 30 + i).ToList();
 
-        var known = new HashSet<int>(standard.Concat(special).Concat(dwell));
-        long mask = town?.Buildings ?? 0;
-        for (int bit = 0; bit < 64; bit++)
-            if ((mask >> bit & 1L) != 0 && !known.Contains(bit)) special.Add(bit);
         return (standard, special, dwell);
     }
 
@@ -1114,21 +1118,11 @@ public class MainForm : Form
         return name;
     }
 
-    /// <summary>The English table name for one building bit, or null when no table names it. That name is
-    /// what the display name is looked up from, and it is also what says what kind of a building a box is.</summary>
-    private static string? BuildingEnglishName(int race, int bit)
-    {
-        var t = GameData.TownBuildings;
-        if (t.CommonOverrides.TryGetValue(race, out var ov) && ov.TryGetValue(bit, out var ovr)) return ovr;
-        if (bit >= 0 && bit < t.Common.Count) return t.Common[bit];
-        if (bit >= 19 && bit <= 28 && t.Specials.TryGetValue(race, out var sp) && bit - 19 < sp.Count) return sp[bit - 19];
-        if (bit >= 30 && bit < 44)
-        {
-            var dw = t.Dwellings.TryGetValue(race, out var dl) ? dl : t.GenericDwellings;
-            if (bit - 30 < dw.Count) return dw[bit - 30];
-        }
-        return null;
-    }
+    /// <summary>The English table name for one building bit, or null when no table names it: the name
+    /// the display text and the colour of a box are found from. The table itself, including what a town
+    /// cannot have, is TownBuildingTable.</summary>
+    private static string? BuildingEnglishName(int race, int bit) =>
+        GameData.TownBuildings.EnglishName(race, bit);
 
     /// <summary>Display name for any building bit, needed when a row names its prerequisites.</summary>
     private static string BuildingBitName(int race, int bit)

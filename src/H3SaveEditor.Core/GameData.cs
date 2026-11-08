@@ -129,6 +129,48 @@ public sealed class TownBuildingTable
     /// reuse a bit the classic tables label differently (Bulwark bit 18 is Hay Bins, not a ship).</summary>
     public Dictionary<int, Dictionary<int, string>> CommonOverrides = new();
 
+    /// <summary>The table name of one structure slot of a town, or null when no table names it. The
+    /// per-town renames of the shared standard slots win over the standard names; 19-28 are the town's
+    /// own buildings and 30-43 its dwellings. The display name, the colour of a box and the tests all
+    /// learn what kind of building a slot is from this one place.</summary>
+    public string? EnglishName(int race, int bit)
+    {
+        if (CommonOverrides.TryGetValue(race, out var ov) && ov.TryGetValue(bit, out var ovr)) return ovr;
+        if (bit >= 0 && bit < Common.Count) return Common[bit];
+        if (bit >= 19 && bit <= 28 && Specials.TryGetValue(race, out var sp) && bit - 19 < sp.Count) return sp[bit - 19];
+        if (bit >= 30 && bit < 44)
+        {
+            var dw = Dwellings.TryGetValue(race, out var dl) ? dl : GenericDwellings;
+            if (bit - 30 < dw.Count) return dw[bit - 30];
+        }
+        return null;
+    }
+
+    /// <summary>Structure slots that are not a building of this town, so the buildings picture leaves
+    /// them out: the moat (17) belongs to the fort chain and is never built by itself; the second
+    /// shipyard slot (18) only says that the shipyard has sent a ship, unless a town renamed that slot
+    /// to a real building (a Bulwark keeps its Hay Bins); a guild level this town cannot reach has no
+    /// rule of its own and nothing is ever built on it; and a horde hut is taken on the map, not in
+    /// the town. Hiding such a slot changes nothing in the save, where those bits are still read and
+    /// written as they are. A town the rule books do not describe keeps all of its slots except the
+    /// moat and the ship, because nothing here can tell what such a town cannot have.</summary>
+    public HashSet<int> HiddenBits(int race)
+    {
+        var hidden = new HashSet<int> { 17 };
+        if (!CommonOverrides.TryGetValue(race, out var ov) || !ov.ContainsKey(18)) hidden.Add(18);
+
+        if (Prereqs.TryGetValue(race, out var rules) && rules.Count > 0)
+        {
+            var builtOn = new HashSet<int>(rules.Values.SelectMany(v => v));
+            for (int bit = 0; bit < Math.Min(Common.Count, 5); bit++)
+                if (!rules.ContainsKey(bit) && !builtOn.Contains(bit)) hidden.Add(bit);
+        }
+
+        for (int bit = 0; bit < 64; bit++)
+            if (EnglishName(race, bit) is { } name && name.EndsWith(" Horde", StringComparison.OrdinalIgnoreCase))
+                hidden.Add(bit);
+        return hidden;
+    }
     /// <summary>Premises of `bit` that are still missing, ordered so that each entry's own premises
     /// come before it; the seed building itself is not part of the result. The second mask of the
     /// record is deliberately ignored here: a premise the town lacks has to be named even when the
