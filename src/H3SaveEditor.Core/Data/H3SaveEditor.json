@@ -35,15 +35,15 @@
         ""
       ],
       "1": [
-        "Mystic Garden",
-        "Dwarf Horde",
-        "Battle Dwarf Horde",
-        "Grail",
-        "Rainbow",
+        "",
+        "",
+        "Fountain of Fortune",
         "Treasury",
         "",
-        "Treefolk Horde",
-        "Briar Treefolk Horde",
+        "Dendroid Saplings",
+        "",
+        "Spirit Guardian",
+        "",
         ""
       ],
       "2": [
@@ -534,6 +534,21 @@
         ],
         "16": [
           10
+        ],
+        "17": [
+          10
+        ],
+        "18": [
+          31
+        ],
+        "21": [
+          17
+        ],
+        "22": [
+          18
+        ],
+        "24": [
+          34
         ],
         "30": [
           7
@@ -1784,6 +1799,21 @@
         "16": [
           10
         ],
+        "17": [
+          10
+        ],
+        "18": [
+          31
+        ],
+        "21": [
+          17
+        ],
+        "22": [
+          18
+        ],
+        "24": [
+          34
+        ],
         "30": [
           7
         ],
@@ -2880,6 +2910,34 @@
       }
     },
     "common_overrides": {
+      "0": {
+        "22": "Colossus"
+      },
+      "1": {
+        "17": "Mystic Pond",
+        "18": "Miners' Guild"
+      },
+      "2": {
+        "22": "Skyship"
+      },
+      "3": {
+        "22": "Deity of Fire"
+      },
+      "4": {
+        "22": "Soul Prison"
+      },
+      "5": {
+        "22": "Guardian of Earth"
+      },
+      "6": {
+        "22": "Warlords' Monument"
+      },
+      "7": {
+        "22": "Carnivorous Plant"
+      },
+      "8": {
+        "22": "Aurora Borealis"
+      },
       "11": {
         "18": "Hay Bins"
       }

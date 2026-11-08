@@ -156,8 +156,12 @@ public sealed class TownBuildingTable
     /// moat and the ship, because nothing here can tell what such a town cannot have.</summary>
     public HashSet<int> HiddenBits(int race)
     {
-        var hidden = new HashSet<int> { 17 };
-        if (!CommonOverrides.TryGetValue(race, out var ov) || !ov.ContainsKey(18)) hidden.Add(18);
+        var hidden = new HashSet<int>();
+        var raceOverrides = CommonOverrides.TryGetValue(race, out var ov) ? ov : null;
+        // A town that renames the moat (17) or the shipyard (18) slot to a real building shows it;
+        // otherwise the slot is a non-building placeholder and stays hidden.
+        if (raceOverrides is null || !raceOverrides.ContainsKey(17)) hidden.Add(17);
+        if (raceOverrides is null || !raceOverrides.ContainsKey(18)) hidden.Add(18);
 
         if (Prereqs.TryGetValue(race, out var rules) && rules.Count > 0)
         {
