@@ -1201,7 +1201,8 @@ public class MainForm : Form
     {
         var t = GameData.TownBuildings;
         string? en = null;
-        if (bit >= 0 && bit < t.Common.Count) en = t.Common[bit];
+        if (t.CommonOverrides.TryGetValue(race, out var ov) && ov.TryGetValue(bit, out var ovr)) en = ovr;
+        else if (bit >= 0 && bit < t.Common.Count) en = t.Common[bit];
         else if (bit >= 19 && bit <= 28 && t.Specials.TryGetValue(race, out var sp) && bit - 19 < sp.Count) en = sp[bit - 19];
         else if (bit >= 30 && bit < 44)
         {

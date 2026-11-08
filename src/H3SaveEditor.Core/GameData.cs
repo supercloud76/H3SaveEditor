@@ -103,6 +103,9 @@ public sealed class TownBuildingTable
     /// read from H3SaveEditor.json. The tables come from the 英雄世界 building trees, so a prerequisite
     /// that the tables do not name is simply absent (an under-estimate, never a wrong demand).</summary>
     public Dictionary<int, Dictionary<int, int[]>> Prereqs = new();
+    /// <summary>Per-race renames of the shared standard structure slots (0-18), for towns that
+    /// reuse a bit the classic tables label differently (Bulwark bit 18 is Hay Bins, not a ship).</summary>
+    public Dictionary<int, Dictionary<int, string>> CommonOverrides = new();
 
     /// <summary>Premises of `bit` that are still missing, ordered so that each entry's own premises
     /// come before it; the seed building itself is not part of the result. The second mask of the
@@ -339,6 +342,14 @@ public static class GameData
                 foreach (var b in race.Value.EnumerateObject())
                     map[int.Parse(b.Name)] = b.Value.EnumerateArray().Select(x => x.GetInt32()).ToArray();
                 t.Prereqs[int.Parse(race.Name)] = map;
+            }
+        if (e.TryGetProperty("common_overrides", out var co))
+            foreach (var race in co.EnumerateObject())
+            {
+                var map = new Dictionary<int, string>();
+                foreach (var b in race.Value.EnumerateObject())
+                    map[int.Parse(b.Name)] = b.Value.GetString() ?? "";
+                t.CommonOverrides[int.Parse(race.Name)] = map;
             }
         return t;
     }

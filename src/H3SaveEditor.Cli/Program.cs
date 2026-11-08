@@ -33,6 +33,7 @@ switch (command)
     case "export": RunExport(tail); break;
     case "set": RunSet(tail); break;
     case "dump": RunDump(tail); break;
+    case "towns": RunTowns(tail); break;
     case "langs": RunLangs(); break;
     case "i18n": RunI18n(tail); break;
     case "gui":
@@ -57,6 +58,7 @@ static void PrintUsage()
     Console.WriteLine("         [-s TEXT...] [-o FILE]    " + I18n.T("filter heroes ('skill=Luck' style), optional output file"));
     Console.WriteLine("  set SAVEGAME -h HERO -f F=V      " + I18n.T("change hero values, e.g. attack=25 (addition to h3sed)"));
     Console.WriteLine("  dump SAVEGAME... [-o FILE]       " + I18n.T("dump full savegame data as deterministic JSON (testing)"));
+    Console.WriteLine("  towns SAVEGAME... [-o FILE]      " + I18n.T("print town building bitmasks as JSON lines (testing)"));
     Console.WriteLine("  langs                            " + I18n.T("list available interface languages"));
     Console.WriteLine("  i18n extract [-o FILE]           " + I18n.T("write the translation template from the sources"));
     Console.WriteLine("  i18n update [FILE...]            " + I18n.T("add new texts to translation files, keeping translations"));
@@ -251,6 +253,42 @@ static void RunDump(string[] tail)
         }
         catch (Exception e) { Report(file, e); }
     }
+}
+
+static void RunTowns(string[] tail)
+{
+    var files = new List<string>();
+    string output = "";
+    for (int i = 0; i < tail.Length; i++)
+    {
+        var a = tail[i];
+        if (a is "-o" or "--output" && i + 1 < tail.Length) output = tail[++i];
+        else files.Add(a);
+    }
+    var sb = new StringBuilder();
+    foreach (var file in CollectFiles(files, require: true))
+    {
+        try
+        {
+            var sf = new Savefile(file);
+            for (int i = 0; i < sf.Towns.Count; i++)
+            {
+                var t = sf.Towns[i];
+                sb.Append(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+                {
+                    ["file"] = file, ["index"] = i, ["name"] = t.Name ?? "",
+                    ["type"] = t.Profile.Type ?? -1, ["faction"] = t.Profile.Faction ?? -1,
+                    ["x"] = t.Profile.X ?? -1, ["y"] = t.Profile.Y ?? -1, ["z"] = t.Profile.Z ?? -1,
+                    ["built"] = t.Buildings.ToString("X16"),
+                    ["avail"] = t.BuildingsAvail.ToString("X16"),
+                }));
+                sb.Append('\n');
+            }
+        }
+        catch (Exception e) { Report(file, e); }
+    }
+    if (output.Length > 0) File.WriteAllText(output, sb.ToString());
+    else Console.Write(sb.ToString());
 }
 
 /// <summary>Returns heroes matching free text and keyword filters, in export order.</summary>
