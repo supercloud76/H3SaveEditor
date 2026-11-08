@@ -92,6 +92,9 @@ public sealed class BuildingGraphView : Panel
     private Font? BoldFace;
     private Dictionary<int, Rectangle> Boxes = new();
     private List<List<Point>> ArrowPaths = new();
+    // The kind each arrow was drawn from, index for index with ArrowPaths. An arrow
+    // wears the colour of the building it starts at, the way the rule-book charts do.
+    private List<Kind> ArrowKinds = new();
     // How wide the picture was made last time, so a test can check that the whole picture is centred.
     private int CanvasWidth;
     private bool Laying;
@@ -148,6 +151,7 @@ public sealed class BuildingGraphView : Panel
     {
         Boxes = new Dictionary<int, Rectangle>();
         ArrowPaths = new List<List<Point>>();
+        ArrowKinds = new List<Kind>();
         if (Items.Count == 0)
         {
             AutoScrollMinSize = new Size(0, 0);
@@ -299,6 +303,15 @@ public sealed class BuildingGraphView : Panel
                 wide[id] = Math.Max(S(64), size.Width + checkW + 2 * pad);
                 tall[id] = Math.Max(S(24), size.Height + 2 * pad);
             }
+            // One width for every real box, the way the rule-book charts draw them. A chain of buildings
+            // then stacks into a straight vertical column by itself: the pull of step two aims each box at
+            // its parent's middle and, with equal widths, the middles already line up. Different names
+            // still set their own heights, which is how a two-line name stays readable.
+            int uniform = 0;
+            foreach (var (id, wd) in wide)
+                if (byBit.ContainsKey(id) && wd > uniform) uniform = wd;
+            foreach (var id in wide.Keys.ToList())
+                if (byBit.ContainsKey(id)) wide[id] = uniform;
 
         // Step four: the height of the empty band between two rows. It only ever carries sideways runs that
         // are allowed to lie on one another, so one height fits every band.
@@ -516,6 +529,7 @@ public sealed class BuildingGraphView : Panel
                 }
             }
             ArrowPaths.Add(path);
+            ArrowKinds.Add(Items.First(n => n.Bit == e.From).Kind);
         }
 
         int bottom = topOfRow[levels[levels.Count - 1]] + heightOfRow[levels[levels.Count - 1]];
@@ -549,7 +563,7 @@ public sealed class BuildingGraphView : Panel
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             return;
         }
-        foreach (var path in ArrowPaths) Arrow(g, path, dx, dy);
+        for (int i = 0; i < ArrowPaths.Count; i++) Arrow(g, ArrowPaths[i], ArrowKinds[i], dx, dy);
         int pad = S(6), side = CheckSize();
         foreach (var n in Items)
         {
@@ -604,7 +618,7 @@ public sealed class BuildingGraphView : Panel
     /// <summary>An arrow made of the lines PlaceBoxes worked out, moved to where the picture is scrolled to,
     /// with its point at the end of the last part, whichever way that runs: down into a building below, or
     /// sideways into the stage an upgrade turns into.</summary>
-    private void Arrow(Graphics g, List<Point> path, int dx, int dy)
+    private void Arrow(Graphics g, List<Point> path, Kind kind, int dx, int dy)
     {
         if (path.Count < 2) return;
         // Points repeat where an arrow goes straight down through its slots; drawing those would add nothing.
@@ -615,7 +629,7 @@ public sealed class BuildingGraphView : Panel
             if (kept.Count == 0 || kept[kept.Count - 1] != moved) kept.Add(moved);
         }
         if (kept.Count < 2) return;
-        using var pen = new Pen(LineColour, Math.Max(1, S(1)));
+        using var pen = new Pen(EdgeOf(kind), Math.Max(1, S(1)));
         var points = kept.ToArray();
         g.DrawLines(pen, points);
         var tip = points[points.Length - 1];

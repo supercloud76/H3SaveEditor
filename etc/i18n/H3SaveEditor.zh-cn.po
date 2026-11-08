@@ -620,8 +620,9 @@ msgstr "本城的全部建筑"
 
 msgid "The box inside each name is a checkbox: ticked means the building stands "
 "in the save. Click a box to build or demolish that building. The fill "
-"colour says what kind of building it is."
-msgstr "每个名称里面的小方框是复选框：勾选表示该建筑已存在于存档中。点击小方框可建造或拆除该建筑。填充颜色表示建筑的种类。"
+"colour says what kind of building it is; the arrows and the frame of a "
+"box wear the colour of the building they start from."
+msgstr "每个名称里面的小方框是复选框：勾选表示该建筑已存在于存档中。点击小方框可建造或拆除该建筑。填充颜色表示建筑的种类；箭头和方框边框的颜色取自其起点建筑的类别。"
 
 msgid "Click a building in the picture to build it, or click it again to "
 "demolish it. An upgrade replaces the stage below it. Missing "

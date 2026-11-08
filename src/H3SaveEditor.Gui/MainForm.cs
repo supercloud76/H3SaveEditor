@@ -961,7 +961,7 @@ public class MainForm : Form
         // is the kind of building. Those are the two things a box says, and nothing else.
         var bldLegend = new Label
         {
-            Text = I18n.T("The box inside each name is a checkbox: ticked means the building stands in the save. Click a box to build or demolish that building. The fill colour says what kind of building it is."),
+            Text = I18n.T("The box inside each name is a checkbox: ticked means the building stands in the save. Click a box to build or demolish that building. The fill colour says what kind of building it is; the arrows and the frame of a box wear the colour of the building they start from."),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(S(2), S(0), S(2), S(4))
