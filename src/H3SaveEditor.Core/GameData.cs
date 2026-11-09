@@ -149,8 +149,8 @@ public sealed class TownBuildingTable
     /// <summary>Structure slots that are not a building of this town, so the buildings picture leaves
     /// them out: the moat (17) belongs to the fort chain and is never built by itself; the second
     /// shipyard slot (18) only says that the shipyard has sent a ship, unless a town renamed that slot
-    /// to a real building (a Bulwark keeps its Hay Bins); a guild level this town cannot reach has no
-    /// rule of its own and nothing is ever built on it; and a horde hut is taken on the map, not in
+    /// to a real building (a Bulwark keeps its Hay Bins); any standard slot that none of its rules name, be it a guild level it cannot reach or
+    /// the shipyard of an inland town, has no rule of its own and nothing is ever built on it; and a horde hut is taken on the map, not in
     /// the town. Hiding such a slot changes nothing in the save, where those bits are still read and
     /// written as they are. A town the rule books do not describe keeps all of its slots except the
     /// moat and the ship, because nothing here can tell what such a town cannot have.</summary>
@@ -166,7 +166,9 @@ public sealed class TownBuildingTable
         if (Prereqs.TryGetValue(race, out var rules) && rules.Count > 0)
         {
             var builtOn = new HashSet<int>(rules.Values.SelectMany(v => v));
-            for (int bit = 0; bit < Math.Min(Common.Count, 5); bit++)
+            // A standard slot none of this town's rules name or build on is not a building
+            // of this town: an unreachable guild level, or the shipyard of an inland town.
+            for (int bit = 0; bit < Common.Count; bit++)
                 if (!rules.ContainsKey(bit) && !builtOn.Contains(bit)) hidden.Add(bit);
         }
 
