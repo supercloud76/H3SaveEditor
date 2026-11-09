@@ -30,7 +30,7 @@
         "Tavern Upgrade",
         "Stables",
         "",
-        "",
+        "Grail building",
         "",
         ""
       ],
@@ -51,10 +51,10 @@
         "Stone Gargoyle Horde",
         "Obsidian Gargoyle Horde",
         "Grail",
-        "Watchtower",
+        "Lookout Tower",
         "Library",
-        "Wall of Glyphic Knowledge",
-        "",
+        "Wall of Knowledge",
+        "Grail building",
         "",
         ""
       ],
@@ -66,7 +66,7 @@
         "Brimstone Stormclouds",
         "Castle Gate",
         "Order of Fire",
-        "Hell Hound Horde",
+        "Grail building",
         "Cerberus Horde",
         ""
       ],
@@ -78,7 +78,7 @@
         "Necromancy Amplifier",
         "Skeleton Transformer",
         "",
-        "",
+        "Grail building",
         "",
         ""
       ],
@@ -90,7 +90,7 @@
         "Mana Vortex",
         "Portal of Summoning",
         "Academy of Battle Scholars",
-        "",
+        "Grail building",
         "",
         ""
       ],
@@ -102,7 +102,7 @@
         "Freelancers Guild",
         "Ballista Works",
         "Hall of Valhalla",
-        "",
+        "Grail building",
         "",
         ""
       ],
@@ -114,7 +114,7 @@
         "Siege Defense",
         "Siege Attack",
         "",
-        "",
+        "Grail building",
         "",
         ""
       ],
@@ -126,7 +126,7 @@
         "Magic University",
         "",
         "",
-        "",
+        "Grail building",
         "",
         ""
       ],
@@ -138,7 +138,7 @@
         "Grotto",
         "",
         "",
-        "",
+        "Grail (Cove)",
         "",
         ""
       ],
@@ -150,7 +150,7 @@
         "",
         "",
         "",
-        "",
+        "Grail (Factory)",
         "",
         ""
       ],
@@ -162,7 +162,7 @@
         "",
         "",
         "",
-        "",
+        "Grail (Bulwark)",
         "",
         ""
       ]

@@ -601,9 +601,8 @@ building	Treasury	金库
 building	Artifact Merchants	宝物商店
 building	Stone Gargoyle Horde	石像鬼群
 building	Obsidian Gargoyle Horde	石像怪群
-building	Watchtower	瞭望塔
+
 building	Library	图书馆
-building	Wall of Glyphic Knowledge	智慧墙
 building	Imp Horde	小怪物群
 building	Familiar Horde	大妖精群
 building	Brimstone Stormclouds	硫云风暴
@@ -826,7 +825,8 @@ building	Upg. Frosthome	高级霜寒家园
 building	Sieidi of the Runes	符文石
 building	Altar of the Runes	符文祭坛
 building	Hay Bins	草料棚
-building	Upg. Watchtower	高级瞭望塔
+building	Watchtower	哨塔
+building	Upg. Watchtower	高级哨塔
 
 building	Colossus	战神像
 building	Spirit Guardian	守护神像
@@ -841,3 +841,30 @@ building	Mystic Pond	魔幻泉
 building	Miners' Guild	矿工工会
 building	Fountain of Fortune	幸运泉
 building	Dendroid Saplings	树精
+building	Brotherhood of the Sword	兄弟会
+building	Griffin Bastion	狮鹫堡
+building	Lookout Tower	瞭望塔
+building	Wall of Knowledge	知识墙
+building	Sculptor's Wings	飞翼雕塑
+building	Birthing Pools	诞生地
+building	Unearthed Graves	未填墓穴
+building	Mushroom Rings	蘑菇环
+building	Mess Hall	饭堂
+building	Glyphs of Fear	恐怖浮雕
+building	Blood Obelisk	血塔
+building	Cage of Warlords	战神之栏
+building	Captain's Quarters	首领之家
+building	Vault of Ashes	灰烬拱顶
+building	Garden of Life	生命花园
+building	Gunpowder Warehouse	火药库
+building	Thief's Guild	盗贼工会
+building	Roost	栖木
+building	Grail (Cove)	启明星
+building	Pub	酒吧
+building	Gantry	机甲构装台
+building	Upg. Gantry	高级机甲构装台
+building	Grail (Factory)	引雷针
+building	Pen	围栏
+building	Mana Generator	魔力发生器
+building	Grail (Bulwark)	先祖之灵
+building	Fair	集市
