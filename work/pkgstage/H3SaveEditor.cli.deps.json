@@ -1,0 +1,40 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v9.0/win-x64",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v9.0": {},
+    ".NETCoreApp,Version=v9.0/win-x64": {
+      "H3SaveEditor.cli/1.0.0": {
+        "dependencies": {
+          "H3SaveEditor.Core": "1.0.0"
+        },
+        "runtime": {
+          "H3SaveEditor.cli.dll": {}
+        }
+      },
+      "H3SaveEditor.Core/1.0.0": {
+        "runtime": {
+          "H3SaveEditor.Core.dll": {
+            "assemblyVersion": "1.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "H3SaveEditor.cli/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "H3SaveEditor.Core/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

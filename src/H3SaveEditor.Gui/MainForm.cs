@@ -1222,7 +1222,7 @@ public class MainForm : Form
         BuildingGraphView.Kind KindOf(int bit)
         {
             string en = BuildingEnglishName(race, bit) ?? "";
-            if (en.IndexOf("Grail", StringComparison.OrdinalIgnoreCase) >= 0) return BuildingGraphView.Kind.Root;
+            if (bit == 22 || en.StartsWith("Grail", StringComparison.OrdinalIgnoreCase)) return BuildingGraphView.Kind.Root;
             if (bit >= 0 && bit <= 4) return BuildingGraphView.Kind.Guild;
             if (bit == 5 || bit == 11 || bit == 12 || bit == 13) return BuildingGraphView.Kind.Hall;
             if (bit >= 7 && bit <= 9) return BuildingGraphView.Kind.Defence;
