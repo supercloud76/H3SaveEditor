@@ -89,31 +89,31 @@
         "Grail",
         "Mana Vortex",
         "Portal of Summoning",
-        "Academy of Battle Scholars",
+        "Battle Scholar Academy",
+        "Mushroom Rings",
         "",
-        "",
-        ""
+        "Upg. Chapel of Stilled Voices"
       ],
       "6": [
         "Escape Tunnel",
         "Goblin Horde",
         "Hobgoblin Horde",
         "Grail",
-        "Freelancers Guild",
-        "Ballista Works",
+        "Freelancer's Guild",
+        "Ballista Yard",
         "Hall of Valhalla",
-        "",
+        "Mess Hall",
         "",
         ""
       ],
       "7": [
-        "Defense Cage",
+        "Cage of Warlords",
         "Gnoll Horde",
         "Gnoll Marauder Horde",
         "Grail",
-        "Siege Defense",
-        "Siege Attack",
-        "",
+        "Glyphs of Fear",
+        "Blood Obelisk",
+        "Captain's Quarters",
         "",
         "",
         ""
@@ -979,6 +979,15 @@
         "24": [
           10
         ],
+        "25": [
+          10
+        ],
+        "26": [
+          30
+        ],
+        "28": [
+          33
+        ],
         "30": [
           7
         ],
@@ -1009,9 +1018,6 @@
         ],
         "39": [
           32
-        ],
-        "40": [
-          33
         ],
         "41": [
           34
@@ -1080,6 +1086,9 @@
         ],
         "25": [
           7
+        ],
+        "26": [
+          30
         ],
         "30": [
           7
@@ -1174,6 +1183,19 @@
         ],
         "16": [
           10
+        ],
+        "19": [
+          11,
+          23
+        ],
+        "23": [
+          7
+        ],
+        "24": [
+          23
+        ],
+        "25": [
+          30
         ],
         "30": [
           7
@@ -2243,6 +2265,15 @@
         "24": [
           10
         ],
+        "25": [
+          10
+        ],
+        "26": [
+          30
+        ],
+        "28": [
+          33
+        ],
         "30": [
           7
         ],
@@ -2275,9 +2306,6 @@
         ],
         "39": [
           32
-        ],
-        "40": [
-          33
         ],
         "41": [
           34
@@ -2346,6 +2374,9 @@
         ],
         "25": [
           7
+        ],
+        "26": [
+          30
         ],
         "30": [
           7
@@ -2440,6 +2471,19 @@
         ],
         "16": [
           10
+        ],
+        "19": [
+          11,
+          23
+        ],
+        "23": [
+          7
+        ],
+        "24": [
+          23
+        ],
+        "25": [
+          30
         ],
         "30": [
           7
