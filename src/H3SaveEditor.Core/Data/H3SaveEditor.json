@@ -23,14 +23,14 @@
     ],
     "specials": {
       "0": [
-        "Lighthouse",
-        "Griffin Horde",
-        "Royal Griffin Horde",
-        "Colossus",
-        "Tavern Upgrade",
+        "",
+        "",
         "Stables",
+        "Brotherhood of the Sword",
         "",
         "",
+        "",
+        "Colossus",
         "",
         ""
       ],
@@ -41,113 +41,113 @@
         "Treasury",
         "",
         "Dendroid Saplings",
-        "",
+        "Upg. Dendroid Arches",
         "Spirit Guardian",
         "",
         ""
       ],
       "2": [
-        "Artifact Merchants",
-        "Stone Gargoyle Horde",
-        "Obsidian Gargoyle Horde",
-        "Skyship",
+        "Upg. Parapet",
+        "",
         "Lookout Tower",
         "Library",
         "Wall of Knowledge",
         "",
         "",
+        "Skyship",
+        "",
         ""
       ],
       "3": [
+        "Upg. Imp Crucible",
         "",
-        "Imp Horde",
-        "Familiar Horde",
-        "Deity of Fire",
         "Brimstone Stormclouds",
         "Castle Gate",
         "Order of Fire",
-        "Hell Hound Horde",
-        "Cerberus Horde",
+        "Defense Cage",
+        "Upg. Kennels",
+        "Deity of Fire",
+        "",
         ""
       ],
       "4": [
-        "Cover of Darkness",
-        "Skeleton Horde",
-        "Skeleton Warrior Horde",
-        "Soul Prison",
+        "Upg. Cursed Temple",
+        "",
         "Necromancy Amplifier",
         "Skeleton Transformer",
         "",
         "",
         "",
+        "Soul Prison",
+        "",
         ""
       ],
       "5": [
-        "Artifact Merchants",
-        "Troglodyte Horde",
-        "Infernal Troglodyte Horde",
-        "Guardian of Earth",
+        "Upg. Warren",
+        "",
         "Mana Vortex",
         "Portal of Summoning",
         "Battle Scholar Academy",
-        "Mushroom Rings",
         "",
-        "Upg. Chapel of Stilled Voices"
-      ],
-      "6": [
-        "Escape Tunnel",
-        "Goblin Horde",
-        "Hobgoblin Horde",
-        "Warlords' Monument",
-        "Freelancer's Guild",
-        "Ballista Yard",
-        "Hall of Valhalla",
-        "Mess Hall",
+        "",
+        "Guardian of Earth",
         "",
         ""
       ],
+      "6": [
+        "",
+        "",
+        "Freelancers Guild",
+        "Ballista Works",
+        "",
+        "",
+        "Hall of Valhalla",
+        "Warlords' Monument",
+        "",
+        "Mess Hall"
+      ],
       "7": [
-        "Cage of Warlords",
-        "Gnoll Horde",
-        "Gnoll Marauder Horde",
-        "Carnivorous Plant",
+        "Upg. Gnoll Hut",
+        "",
         "Glyphs of Fear",
         "Blood Obelisk",
-        "Captain's Quarters",
         "",
+        "",
+        "Captain's Quarters",
+        "Carnivorous Plant",
         "",
         ""
       ],
       "8": [
-        "Artifact Merchants",
-        "Pixie Horde",
-        "Sprite Horde",
-        "Aurora Borealis",
+        "Upg. Magic Lantern",
+        "",
         "Magic University",
         "",
         "",
-        "",
+        "Vault of Ashes",
+        "Upg. Pyre",
+        "Aurora Borealis",
         "",
         ""
       ],
       "9": [
         "",
         "",
-        "",
-        "",
+        "Gunpowder Warehouse",
+        "Thief's Guild",
         "Grotto",
-        "",
-        "",
+        "Roost",
+        "Upg. Nest",
         "Grail (Cove)",
-        "",
+        "Pub",
         ""
       ],
       "10": [
-        "",
+        "Upg. Ranch",
         "",
         "Bank",
-        "",
-        "",
+        "Gantry",
+        "Upg. Gantry",
         "",
         "",
         "Grail (Factory)",
@@ -155,7 +155,7 @@
         ""
       ],
       "11": [
-        "",
+        "Upg. Mammoth Stalls",
         "",
         "Sieidi of the Runes",
         "Altar of the Runes",
@@ -2948,36 +2948,52 @@
       }
     },
     "common_overrides": {
-      "0": {
-        "22": "Colossus"
-      },
       "1": {
         "17": "Mystic Pond",
         "18": "Miners' Guild"
       },
       "2": {
-        "22": "Skyship"
+        "17": "Artifact Merchants",
+        "18": "Sculptor's Wings"
       },
       "3": {
-        "22": "Deity of Fire"
+        "17": "Birthing Pools",
+        "18": "Birthing Pools"
       },
       "4": {
-        "22": "Soul Prison"
+        "17": "Cover of Darkness",
+        "18": "Unearthed Graves"
       },
       "5": {
-        "22": "Guardian of Earth"
+        "17": "Artifact Merchants",
+        "18": "Mushroom Rings"
       },
       "6": {
-        "22": "Warlords' Monument"
+        "17": "Escape Tunnel",
+        "18": "Marketplace of Magic"
       },
       "7": {
-        "22": "Carnivorous Plant"
+        "17": "Cage of Warlords",
+        "18": "Captain's Quarters"
       },
       "8": {
-        "22": "Aurora Borealis"
+        "17": "Artifact Merchants",
+        "18": "Garden of Life"
       },
       "11": {
+        "17": "Fair",
         "18": "Hay Bins"
+      },
+      "9": {
+        "18": "Pub"
+      },
+      "10": {
+        "17": "Artifact Merchants",
+        "18": "Pen",
+        "6": "Mana Generator"
+      },
+      "0": {
+        "18": "Griffin Bastion"
       }
     }
   },
