@@ -584,6 +584,7 @@ building	Town Hall	内政厅
 building	City Hall	议会
 building	Capitol	国会
 building	Marketplace	市场
+building	Marketplace of Magic	魔法市场
 building	Resource Silo	物资仓库
 building	Blacksmith	铁匠铺
 building	Moat	护城河
@@ -620,6 +621,7 @@ building	Infernal Troglodyte Horde	地狱洞穴人群
 building	Mana Vortex	魔力漩涡
 building	Portal of Summoning	召唤之门
 building	Academy of Battle Scholars	战术学院
+building	Battle Scholar Academy	战术学院
 building	Escape Tunnel	遁逸之路
 building	Goblin Horde	大耳怪群
 building	Hobgoblin Horde	大耳怪王群

@@ -438,46 +438,27 @@ public sealed class Town : NamedEntity
         }
     }
 
-    // Chains where the game keeps only the highest built stage: building the next one clears the
-    // previous, and demolishing one falls back to the stage below.
-    //
-    // Bit 18 is left out on purpose. The game sets it as its own "a ship was built here" note, the
-    // player never builds or demolishes it, and no screen offers it as a row; in 壁垒 (Bulwark) that
-    // same bit is the 草料棚 (Hay Bins) structure. Pairing it with the shipyard as a stage of one
-    // group would draw the shipyard because 草料棚 stands, and ask 草料棚 to be built before the
-    // shipyard.
-    private static readonly int[][] BuildingChains =
-    {
-        new[] { 0, 1, 2, 3, 4 },      // mage guild levels
-        new[] { 7, 8, 9 },            // fort, citadel, castle
-        new[] { 10, 11, 12, 13 },     // village hall, town hall, city hall, capitol
-    };
 
-    private static List<int> BuildingChain(int bit)
-    {
-        foreach (var c in BuildingChains) if (Array.IndexOf(c, bit) >= 0) return c.ToList();
-        if (bit >= 30 && bit <= 36) return new List<int> { bit, bit + 7 };     // dwelling and upgrade
-        if (bit >= 37 && bit <= 43) return new List<int> { bit - 7, bit };
-        return new List<int> { bit };
-    }
+    /// <summary>The exclusive-stage group of one of this town's bits, ordered from the cheapest stage up.
+    /// The tables answer it: a town keeps an upgrade at whichever bit the game gave that town, and only the
+    /// building names say which two stages belong to one building.</summary>
+    public List<int> BuildingChain(int bit) => BuildingChainOf(bit, Profile.Type ?? -1);
 
-    /// <summary>The exclusive-stage group a bit belongs to: guild levels, hall levels, fort stages, or a
-    /// dwelling together with its upgrade. Any other bit forms a group of one. The building tree uses
-    /// this to hang a building under the stage below it rather than under one of its side premises.</summary>
-    public static List<int> BuildingChainOf(int bit) => BuildingChain(bit);
+    /// <summary>The same group for a caller that has a town type and a mask but no town object.</summary>
+    public static List<int> BuildingChainOf(int bit, int race) => GameData.TownBuildings.BuildingChain(race, bit);
 
     /// <summary>Whether a building stands in the town: its own flag is set, or a later stage of its own
     /// exclusive group is. Reaching 魔法行会 4 or an upgraded dwelling clears the lower stage out of the
     /// save, yet that stage was certainly built, and anything asking "is this missing?" has to know that.
     /// The chains are ordered from the cheapest stage up, so only the stages after this one count.</summary>
-    public static bool Standing(long mask, int bit) => ReplacedBy(mask, bit) >= 0 || (mask >> bit & 1L) != 0;
+    public static bool Standing(long mask, int bit, int race) => ReplacedBy(mask, bit, race) >= 0 || (mask >> bit & 1L) != 0;
 
     /// <summary>The stage that took this one's place, or -1 when nothing did. Used to tell the user which
     /// building to clear when they uncheck a stage the save no longer carries on its own.</summary>
-    public static int ReplacedBy(long mask, int bit)
+    public static int ReplacedBy(long mask, int bit, int race)
     {
         if (bit < 0 || bit > 63 || (mask >> bit & 1L) != 0) return -1;
-        var chain = BuildingChain(bit);
+        var chain = BuildingChainOf(bit, race);
         int at = chain.IndexOf(bit);
         for (int i = at + 1; i < chain.Count; i++)
             if ((mask >> chain[i] & 1L) != 0) return chain[i];

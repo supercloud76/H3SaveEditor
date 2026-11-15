@@ -189,7 +189,7 @@ msgstr ""
 msgid "H3SaveEditor.cli - Heroes3 Savegame Editor (.NET port)."
 msgstr ""
 
-msgid "H3SaveEditor.cli 1.0 (.NET port of h3sed 4.0)"
+msgid "H3SaveEditor.cli {0} (.NET port of h3sed 4.0)"
 msgstr ""
 
 msgid "Hand"

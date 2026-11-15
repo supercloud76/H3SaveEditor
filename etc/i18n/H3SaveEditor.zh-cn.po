@@ -186,8 +186,8 @@ msgstr "黄金"
 msgid "H3SaveEditor.cli - Heroes3 Savegame Editor (.NET port)."
 msgstr "H3SaveEditor.cli - 《英雄无敌3》存档编辑器（.NET 移植版）。"
 
-msgid "H3SaveEditor.cli 1.0 (.NET port of h3sed 4.0)"
-msgstr "H3SaveEditor.cli 1.0（h3sed 4.0 的 .NET 移植版）"
+msgid "H3SaveEditor.cli {0} (.NET port of h3sed 4.0)"
+msgstr "H3SaveEditor.cli {0}（h3sed 4.0 的 .NET 移植版）"
 
 msgid "Hand"
 msgstr "手部"
@@ -633,3 +633,24 @@ msgstr "点击图中的建筑即建造它，再次点击则拆除。升级会取
 msgid "Open a town to see all of its buildings."
 msgstr "打开一个城镇即可查看它的全部建筑。"
 
+
+msgid "Program"
+msgstr "程序"
+
+msgid "Difficulty"
+msgstr "难度"
+
+msgid "Grail"
+msgstr "圣杯"
+
+msgid "Date"
+msgstr "日期"
+
+msgid "Map size"
+msgstr "地图尺寸"
+
+msgid "Levels"
+msgstr "层数"
+
+msgid "Month {0}, Week {1}, Day {2}"
+msgstr "第{0}月 第{1}周 第{2}天"

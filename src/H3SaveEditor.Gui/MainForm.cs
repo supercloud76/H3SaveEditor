@@ -76,6 +76,20 @@ public class MainForm : Form
     private readonly Label MapVersionLabel = new() { AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(S(10), S(3), 0, 0) };
     private readonly Label MapDescLabel = new() { AutoSize = true, Dock = DockStyle.Left, Padding = new Padding(0, S(5), S(6), 0) };
     private readonly TextBox MapDesc = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, WordWrap = true };
+    // right-hand facts column: build numbers and dates are read-only display, never editors
+    private readonly Panel MapInfoPanel = new() { Dock = DockStyle.Right, Width = S(170) };
+    // A two-column table puts every label directly beside its value at any DPI. Two separately
+    // docked auto-sized columns collapsed the label column to nothing, and the values then
+    // slid left over the labels, which is what made the row look covered by the description.
+    private readonly TableLayoutPanel MapInfoGrid = new()
+    {
+        Dock = DockStyle.Top,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        ColumnCount = 2,
+        RowCount = 6,
+    };
+    private readonly Label[] MapInfoKeyLabels = new Label[6], MapInfoValueLabels = new Label[6];
 
     // profile tab
     private readonly TextBox ProfName = new(), ProfFaction = new(), ProfStatus = new(), ProfLocation = new(), ProfBio = new();
@@ -333,6 +347,21 @@ public class MainForm : Form
         MapPanel.Controls.Add(MapDesc);
         MapPanel.Controls.Add(MapDescLabel);
         MapPanel.Controls.Add(MapTop);
+        // Added last so the docking order leaves the top row to MapTop and the right column
+        // below it to this panel; MapDesc (Fill) then wraps inside what is left.
+        MapInfoGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        MapInfoGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int i = 0; i < MapInfoKeyLabels.Length; i++)
+        {
+            // Rows are added in display order; the table places each label beside its value.
+            MapInfoGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            MapInfoKeyLabels[i] = new Label { AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left, Margin = new Padding(0, S(1), S(6), 0) };
+            MapInfoValueLabels[i] = new Label { AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left, Margin = new Padding(0, S(1), 0, 0) };
+            MapInfoGrid.Controls.Add(MapInfoKeyLabels[i], 0, i);
+            MapInfoGrid.Controls.Add(MapInfoValueLabels[i], 1, i);
+        }
+        MapInfoPanel.Controls.Add(MapInfoGrid);
+        MapPanel.Controls.Add(MapInfoPanel);
         Controls.Add(split);
         Controls.Add(StatusBar);
         Controls.Add(MapPanel);
@@ -374,17 +403,51 @@ public class MainForm : Form
         MapTop.Height = (int)Math.Round(24 * f) + gap;
         MapPanel.Padding = new Padding((int)Math.Round(8 * f), (int)Math.Round(4 * f), (int)Math.Round(8 * f), gap);
         MapDescLabel.Padding = new Padding(0, (int)Math.Round(5 * f), (int)Math.Round(6 * f), 0);
+        MapInfoPanel.Padding = new Padding(0, (int)Math.Round(24 * f) + gap, (int)Math.Round(8 * f), 0);
+        for (int i = 0; i < MapInfoKeyLabels.Length; i++)
+        {
+            MapInfoKeyLabels[i].Margin = new Padding(0, (int)Math.Round(1 * f), (int)Math.Round(6 * f), 0);
+            MapInfoValueLabels[i].Margin = new Padding(0, (int)Math.Round(1 * f), 0, 0);
+        }
+        LayoutMapInfo();
+    }
+
+    /// <summary>The facts column is as wide as its widest row. A fixed width clipped the longest
+    /// value (the in-game date) and left the value labels overlapping the labels they belong to,
+    /// so the width follows the content instead; the upper bound keeps the description usable.</summary>
+    private void LayoutMapInfo()
+    {
+        if (!MapInfoGrid.IsHandleCreated) return;
+        int natural = MapInfoGrid.GetPreferredSize(new Size(int.MaxValue, int.MaxValue)).Width;
+        int needed = natural + MapInfoPanel.Padding.Horizontal + S(4);
+        int max = Math.Max(S(170), ClientSize.Width * 2 / 5);
+        if (MapInfoPanel.Width != Math.Clamp(needed, S(170), max)) MapInfoPanel.Width = Math.Clamp(needed, S(170), max);
+        // A wider or narrower facts column can need more rows than the strip currently allows.
+        EnforceMapStripHeight();
     }
 
     /// <summary>
     /// The map strip keeps a share of the window height (28%, clamped) so the hero
-    /// list stays usable in small windows and the description grows in large ones.
+    /// list stays usable in small windows and the description grows in large ones. The
+    /// floor is not a fixed guess: the facts column has to show all of its rows, so the
+    /// strip is never shorter than that column asks to be.
     /// </summary>
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
+        EnforceMapStripHeight();
+    }
+
+    private void EnforceMapStripHeight()
+    {
         float f = DeviceDpi / 96f;
-        int h = Math.Clamp((int)Math.Round(ClientSize.Height * 0.28), (int)(64 * f), (int)(200 * f));
+        int infoHeight = MapInfoGrid.IsHandleCreated
+            ? MapInfoGrid.GetPreferredSize(new Size(int.MaxValue, int.MaxValue)).Height
+                + MapInfoPanel.Padding.Vertical + MapPanel.Padding.Vertical
+            : 0;
+        int floor = Math.Max((int)(64 * f), infoHeight + (int)(8 * f));
+        int share = (int)Math.Round(ClientSize.Height * 0.28);
+        int h = Math.Clamp(share, floor, Math.Max(floor, Math.Max((int)(200 * f), (int)(ClientSize.Height * 0.4))));
         if (MapPanel.Height != h) MapPanel.Height = h;
     }
 
@@ -981,7 +1044,7 @@ public class MainForm : Form
     private void OnBuildingBoxClicked(int bit)
     {
         if (Loading || CurrentTown == null) return;
-        ApplyBuildingToggle(bit, !Town.Standing(CurrentTown.Buildings, bit));
+        ApplyBuildingToggle(bit, !Town.Standing(CurrentTown.Buildings, bit, CurrentTown.Profile.Type ?? -1));
     }
 
     /// <summary>The one place that writes a building to the save, reached from either tree: build that
@@ -1012,13 +1075,13 @@ public class MainForm : Form
             // A stage that a higher stage replaced is shown as built, but the save carries no flag for it
             // of its own, so clearing that box means nothing by itself. Put the box back and name the
             // building that has to be cleared instead.
-            if (Town.ReplacedBy(CurrentTown.Buildings, bit) >= 0)
+            if (Town.ReplacedBy(CurrentTown.Buildings, bit, race) >= 0)
             {
                 Loading = true;
                 try { RefreshBuildings(CurrentTown); }
                 finally { Loading = false; }
                 StatusLabel.Text = I18n.TF("{0} was replaced by {1}. Clear that one first.",
-                    BuildingBitName(race, bit), BuildingBitName(race, Town.ReplacedBy(CurrentTown.Buildings, bit)));
+                    BuildingBitName(race, bit), BuildingBitName(race, Town.ReplacedBy(CurrentTown.Buildings, bit, race)));
                 return;
             }
             foreach (var d in tb.Dependents(race, CurrentTown.Buildings, bit))
@@ -1109,7 +1172,7 @@ public class MainForm : Form
     private static string BuildingLabel(int bit, long mask, int race)
     {
         string name = BuildingBitName(race, bit);
-        if (!Town.Standing(mask, bit))
+        if (!Town.Standing(mask, bit, race))
         {
             var miss = GameData.TownBuildings.MissingPrereqs(race, mask, bit);
             if (miss.Count > 0)
@@ -1159,9 +1222,10 @@ public class MainForm : Form
     /// needs the Fort, so the rule books draw no arrow from the Castle to the Fort, and neither does this.
     ///
     /// A row is one deeper than the deepest row any of its premises sits in, so every arrow points down and
-    /// the rows read as the order a town can be built in. The two stages of a creature dwelling share a row,
-    /// because that is how the town screen shows them, and it is what keeps a whole town to a handful of rows
-    /// instead of dozens; the upgraded stage comes on the left of the stage it replaces, as it does there.</summary>
+    /// the rows read as the order a town can be built in. Every stage of every building takes a row of its
+    /// own, exactly as the rule-book charts print them: the next stage of a chain drops straight below the
+    /// stage before it, and an arrow spans rows only where it leads into a building whose other premises
+    /// already sit deeper.</summary>
     private static (List<BuildingGraphView.Node>, List<(int From, int To)>) BuildTownGraph(
         int race, long mask, List<int> bits, int pick)
     {
@@ -1188,31 +1252,20 @@ public class MainForm : Form
                 if (!edges.Contains((p, b))) edges.Add((p, b));
             }
 
-        // The two stages of a creature dwelling are one thing as far as the rows go. Only a two-stage chain
-        // is such a pair: a hall, a fort or a guild stage stands on its own and each gets its own row, which
-        // is how the rule books print those.
-        int GroupOf(int bit)
-        {
-            var chain = Town.BuildingChainOf(bit).Where(inside.Contains).Distinct().ToList();
-            return chain.Count == 2 && chain.Contains(bit) ? chain.Min() : bit;
-        }
-        var group = bits.ToDictionary(b => b, GroupOf);
-        var members = group.GroupBy(kv => kv.Value)
-                          .ToDictionary(g => g.Key, g => g.Select(kv => kv.Key).OrderBy(x => x).ToList());
-
-        var level = members.Keys.ToDictionary(lead => lead, _ => 0);
-        for (int round = 0; round <= members.Count; round++)
+        // Every stage of every building takes a row of its own, one deeper than its deepest premise. That is
+        // how the rule-book charts print a town, and it keeps every arrow short: the next stage of a chain
+        // drops straight below the stage before it, and only an arrow leading into a building whose other
+        // premises already sit deeper has to span more than one row.
+        var level = bits.ToDictionary(b => b, _ => 0);
+        for (int round = 0; round <= bits.Count; round++)
         {
             bool moved = false;
-            foreach (var lead in members.Keys.OrderBy(x => x))
+            foreach (var b in bits.OrderBy(x => x))
             {
                 int want = 0;
-                foreach (var b in members[lead])
-                    foreach (var p in premises[b])
-                        // A premise that is the other stage of one's own pair belongs to this row, not one
-                        // above it.
-                        if (group[p] != lead && level.TryGetValue(group[p], out var deep)) want = Math.Max(want, deep + 1);
-                if (want > level[lead]) { level[lead] = want; moved = true; }
+                foreach (var p in premises[b])
+                    if (level.TryGetValue(p, out var deep)) want = Math.Max(want, deep + 1);
+                if (want > level[b]) { level[b] = want; moved = true; }
             }
             if (!moved) break;
         }
@@ -1233,17 +1286,10 @@ public class MainForm : Form
             return BuildingGraphView.Kind.Special;
         }
 
-        // Inside a pair the upgraded stage comes first, so it lands to the left of the stage it replaces.
-        int RankWithinGroup(int bit)
-        {
-            var grp = members[group[bit]];
-            return grp.Count > 1 && bit == grp.Max() ? 0 : 1;
-        }
-
         var nodes = bits
-            .Select(b => new BuildingGraphView.Node(b, level[group[b]], BuildingBitName(race, b),
-                Town.Standing(mask, b), b == pick, KindOf(b)))
-            .OrderBy(n => n.Level).ThenBy(n => group[n.Bit]).ThenBy(n => RankWithinGroup(n.Bit)).ThenBy(n => n.Bit)
+            .Select(b => new BuildingGraphView.Node(b, level[b], BuildingBitName(race, b),
+                Town.Standing(mask, b, race), b == pick, KindOf(b)))
+            .OrderBy(n => n.Level).ThenBy(n => n.Bit)
             .ToList();
         return (nodes, edges);
     }
@@ -1270,7 +1316,7 @@ public class MainForm : Form
         {
             string name = BuildingBitName(race, bit);
             if (!shown.Add(bit)) return new TreeNode(name + " " + I18n.T("(see above)"));
-            if (!Town.Standing(mask, bit)) name += " " + I18n.T("(not built)");
+            if (!Town.Standing(mask, bit, race)) name += " " + I18n.T("(not built)");
             var node = new TreeNode(name);
             var next = reverse ? tb.DirectDependents(race, bit) : tb.DirectPremises(race, bit);
             foreach (var n in next) node.Nodes.Add(Node(n));
@@ -2707,8 +2753,41 @@ public class MainForm : Form
             MapNameLabel.Text = I18n.T("Map") + ":";
             MapVersionLabel.Text = I18n.T("Game version") + ":";
             MapDesc.Text = "";
+            SetMapInfo(null, "", "", "", "", "");
         }
     }
+
+    /// <summary>One call fills or blanks the whole facts column; an empty save shows the
+    /// row names with no values, matching how the map name and version rows behave.</summary>
+    private void SetMapInfo(string? difficulty, string grail, string date, string size, string levels, string program)
+    {
+        string[] keys = { I18n.T("Program"), I18n.T("Difficulty"), I18n.T("Grail"), I18n.T("Date"), I18n.T("Map size"), I18n.T("Levels") };
+        string[] values = { program, difficulty ?? "", grail, date, size, levels };
+        for (int i = 0; i < keys.Length; i++)
+        {
+            MapInfoKeyLabels[i].Text = keys[i] + ":";
+            MapInfoValueLabels[i].Text = values[i];
+        }
+        LayoutMapInfo();
+    }
+
+    private void FillMapInfo(Savefile sf)
+    {
+        string size = sf.GetMapData("size");
+        string levels = sf.GetMapData("levels");
+        string difficulty = sf.GetMapData("difficulty");
+        if (difficulty.Length > 0) difficulty = DataNames.Display("difficulty", difficulty);
+        var (heroGrails, townGrails) = sf.GrailCounts();
+        string grail = heroGrails + " / " + townGrails;
+        SetMapInfo(difficulty, grail,
+            FormatMapDate(sf.GetMapData("month"), sf.GetMapData("week"), sf.GetMapData("day")),
+            FormatMapSize(size), levels, sf.GetMapData("game"));
+    }
+
+    private static string FormatMapDate(string month, string week, string day) =>
+        month.Length == 0 ? "" : I18n.TF("Month {0}, Week {1}, Day {2}", month, week, day);
+
+    private static string FormatMapSize(string size) => size.Length == 0 ? "" : size + " × " + size;
 
     /// <summary>
     /// Savegames store LF-only line endings, but the native multiline TextBox only
@@ -2749,6 +2828,7 @@ public class MainForm : Form
             PopulatePlayerList();
             ShowTown(null);
             SetEmptyState(false);
+            FillMapInfo(sf);
             StatusLabel.Text = StatusLine(path);
         }
         catch (Exception e)
@@ -3288,10 +3368,30 @@ public class MainForm : Form
     }
 
 
+    /// <summary>Hook: tell the building picture the width of the panel it is meant to fit, since a form
+    /// that was never shown does not lay its tabs out and the picture would keep the tiny width it was
+    /// designed with.</summary>
+    public void TestGraphPanelWidth(int width) => BuildingGraph.TestPanelWidth(width);
+
     /// <summary>Draw the town picture into a file at a chosen size and scroll position, so the drawing can be
     /// looked at without showing a window.</summary>
     public void TestRenderGraph(string path, int width, int height, int scrollX, int scrollY)
         => BuildingGraph.TestRender(path, width, height, scrollX, scrollY);
+
+    /// <summary>Hook: print where the picture of one town places its crossing arcs and junction dots
+    /// ("townIndex:bit"), drawn into memory at the given size so the places match a saved picture.</summary>
+    public string TestCrossMarks(string spec, int width, int height)
+    {
+        if (Sf == null) throw new InvalidOperationException("no savefile loaded");
+        var parts = spec.Split(':', 2);
+        if (parts.Length < 2) throw new InvalidOperationException("want townIndex:bit, got " + spec);
+        var town = Sf.Towns[int.Parse(parts[0])];
+        ShowTown(town);
+        BuildingGraphBit = int.Parse(parts[1]);
+        ShowBuildingGraph();
+        _ = BuildingGraph.Handle;
+        return BuildingGraph.TestCrossMarks(width, height);
+    }
 
     /// <summary>Hook: print the boxes and rows of a town's whole picture, with one bit marked out, or, with
     /// ":down", the model's dependents, or, with ":geom", whether that picture is laid out the way it should

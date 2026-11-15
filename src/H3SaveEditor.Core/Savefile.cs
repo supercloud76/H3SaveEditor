@@ -156,7 +156,9 @@ public sealed class Savefile
         int len = Math.Min(Latin.Length, 2048);
         var m = V.HeaderRegex!.Match(Latin, 0, len);
         if (!m.Success) return;
-        int cpos = m.Groups["name"].Index;
+        int namePos = m.Groups["name"].Index;
+        int cpos = namePos;
+        int difficulty = -1;
         foreach (var (label, clen) in new[] { ("name", 2), ("desc", 2) })
         {
             try
@@ -171,7 +173,83 @@ public sealed class Savefile
             }
             catch { }
         }
+        // The game difficulty (0-4) follows the description; a damaged map block leaves it unset.
+        if (cpos < Raw.Length && Raw[cpos] <= 4) difficulty = Raw[cpos];
         SetMapData("game", V.Title);
+        if (namePos - 6 >= 0)
+        {
+            // The embedded MapBasicInfo header sits just before the map-name length: a playable
+            // flag at -6, the edge length at -5, a two-level flag at -1 (the original h3sed reads
+            // the same fields). The offsets are anchored to the start of the name block: the text
+            // cursor has already moved past the description by here, so it must not be used.
+            SetMapData("levels", (Raw[namePos - 1] != 0 ? 2 : 1).ToString());
+            // Bytoi on its own reads to the end of the buffer, so the four bytes are sliced out first.
+            try { SetMapData("size", ByteUtil.Bytoi(ByteUtil.Slice(Raw, namePos - 5, 4)).ToString()); } catch { }
+        }
+        if (difficulty >= 0)
+            SetMapData("difficulty", new[] { "Easy", "Normal", "Hard", "Expert", "Impossible" }[difficulty]);
+        SetMapData("version", FormatVersionBytes());
+        FindDateCounters();
+    }
+
+    /// <summary>The numeric game build the save was written by, as "44.11". The same byte pair
+    /// that picks the version key holds the build number; classic saves only ever carry the
+    /// build their version was detected by, so the number is shown whenever both are present.</summary>
+    public string FormatVersionBytes()
+    {
+        try
+        {
+            // Both are single bytes; Bytoi would keep reading past them to the end of the buffer.
+            int major = Raw[GameData.BytePositions["version_major"]];
+            int minor = Raw[GameData.BytePositions["version_minor"]];
+            return major > 0 ? major + "." + minor : "";
+        }
+        catch { return ""; }
+    }
+
+    /// <summary>Days/weeks/months of in-game time, read at the one place a save carries them:
+    /// the 10-byte record 00 08 FF FF FF FF FF 7F 00 02 followed by day, week-of-month and month
+    /// as big-endian 16-bit values (the counter record is written high byte first, unlike the
+    /// rest of the file). Verified against 35 daily saves whose dates match their names, and
+    /// unique in every sample; a save without the record exactly once shows no date.</summary>
+    private void FindDateCounters()
+    {
+        byte[] anchor = { 0x00, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0x00, 0x02 };
+        int found = -1, hits = 0;
+        for (int i = 0; i + anchor.Length + 6 <= Raw.Length; i++)
+        {
+            bool match = true;
+            for (int j = 0; j < anchor.Length; j++)
+                if (Raw[i + j] != anchor[j]) { match = false; break; }
+            if (!match) continue;
+            hits++;
+            found = i;
+            if (hits > 1) return;
+        }
+        if (hits != 1) return;
+        int p = found + anchor.Length;
+        uint day = (uint)((Raw[p] << 8) | Raw[p + 1]);
+        uint week = (uint)((Raw[p + 2] << 8) | Raw[p + 3]);
+        uint month = (uint)((Raw[p + 4] << 8) | Raw[p + 5]);
+        SetMapData("day", day.ToString());
+        SetMapData("week", week.ToString());
+        SetMapData("month", month.ToString());
+    }
+
+    /// <summary>How far the Grail has been claimed: heroes carrying the artifact, and towns with
+    /// their grail building standing. Either half can be zero on its own, which is how the game
+    /// stores a grail dug up but not yet delivered, or delivered to a town without a museum.</summary>
+    public (int heroes, int towns) GrailCounts()
+    {
+        int heroes = Heroes.Count(h => h.Equipment.Values.Any(v => v == "The Grail"));
+        int towns = 0;
+        foreach (var t in Towns)
+        {
+            int race = t.Profile.Type ?? -1;
+            int bit = GameData.TownBuildings.GrailBit(race);
+            if (bit >= 0 && Town.Standing(t.Buildings, bit, race)) towns++;
+        }
+        return (heroes, towns);
     }
 
     private void SetMapData(string key, string value)

@@ -1,4 +1,4 @@
-﻿using H3SaveEditor.Core;
+using H3SaveEditor.Core;
 
 namespace H3SaveEditor.Gui;
 
@@ -104,10 +104,34 @@ static class Program
                 if (!string.IsNullOrEmpty(clickEnv))
                     foreach (var one in clickEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
                         Diag("town-click: " + form.TestClickBuilding(one.Trim()));
+                // H3SED_GRAPH_PANEL=w says how wide the panel is that the building picture has to fit, so a
+                // test can see both layouts it can produce: the bands a wide panel cuts, and the single wide
+                // row a narrow one keeps. Only the width matters; the picture is always free to grow taller.
+                var panelEnv = Environment.GetEnvironmentVariable("H3SED_GRAPH_PANEL");
+                if (!string.IsNullOrEmpty(panelEnv) && int.TryParse(panelEnv, out int pw))
+                    form.TestGraphPanelWidth(pw);
                 var graphEnv = Environment.GetEnvironmentVariable("H3SED_TOWN_GRAPH");
                 if (!string.IsNullOrEmpty(graphEnv))
                     foreach (var one in graphEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
                         Diag("town-graph: " + form.TestBuildingGraph(one.Trim()));
+                // H3SED_ARC_POS lists "town:bit" the same way and prints where the picture places its
+                // crossing arcs and junction dots, so a check can look at exactly those places in a saved picture.
+                var arcEnv = Environment.GetEnvironmentVariable("H3SED_ARC_POS");
+                if (!string.IsNullOrEmpty(arcEnv))
+                {
+                    var ap = arcEnv.Split(';', StringSplitOptions.RemoveEmptyEntries);
+                    var where = (ap[0].Split(',', 2) is { Length: 2 } wh && int.TryParse(wh[1], out int aw)) ? aw : 1100;
+                    // an optional third field gives the height to draw at: a picture taller than the
+                    // default 1000 would otherwise cut off the marks low on it and the check would
+                    // look for them outside the file.
+                    int ah = 1000;
+                    if (ap[0].Split(',') is { Length: 3 } wh3) int.TryParse(wh3[2], out ah);
+                    ah = Math.Clamp(ah, 400, 4000);
+                    form.TestGraphPanelWidth(where);
+                    foreach (var one in ap[1..])
+                        foreach (var line in form.TestCrossMarks(one.Trim(), where, ah).Split('\n'))
+                            Diag("arc-pos: " + line);
+                }
                 // H3SED_SHOT_GRAPH=path,w,h,scrollX,scrollY draws the town picture into a file of its own.
                 // A form that was never shown does not paint its children, and showing one is not allowed
                 // here, so the picture is drawn straight into the file - the only way to look at the drawing,

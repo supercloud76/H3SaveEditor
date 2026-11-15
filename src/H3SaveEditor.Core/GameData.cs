@@ -125,6 +125,18 @@ public sealed class TownBuildingTable
         UsesClassicPrereqs = classic;
     }
 
+    /// <summary>Which structure slot holds this race's grail-building. In the classic towns it is
+    /// the fixed slot 26; HotA's new towns name theirs in their special list instead (and name it
+    /// something else entirely, so only the English "Grail (...)" label identifies it).</summary>
+    public int GrailBit(int race)
+    {
+        if (Specials.TryGetValue(race, out var sp))
+            for (int i = 0; i < sp.Count; i++)
+                if (sp[i].StartsWith("Grail", StringComparison.OrdinalIgnoreCase)) return 19 + i;
+        if (EnglishName(race, 26) is { } n && n.StartsWith("Grail", StringComparison.OrdinalIgnoreCase)) return 26;
+        return -1;
+    }
+
     /// <summary>Per-race renames of the shared standard structure slots (0-18), for towns that
     /// reuse a bit the classic tables label differently (Bulwark bit 18 is Hay Bins, not a ship).</summary>
     public Dictionary<int, Dictionary<int, string>> CommonOverrides = new();
@@ -193,11 +205,48 @@ public sealed class TownBuildingTable
         var premises = DirectPremises(race, bit);
         foreach (var p in premises)
             // A stage that a higher stage replaced still stands, so it is not something to build first.
-            if (p != bit && !Town.Standing(mask, p) && seen.Add(p))
+            if (p != bit && !Town.Standing(mask, p, race) && seen.Add(p))
             {
                 CollectPremises(race, mask, p, order, seen);
                 order.Add(p);
             }
+    }
+
+    // Chains where the game keeps only the highest built stage: building the next one clears the
+    // previous, and demolishing one falls back to the stage below.
+    //
+    // Bit 18 is left out on purpose. The game sets it as its own "a ship was built here" note, the
+    // player never builds or demolishes it, and no screen offers it as a row; in 壁垒 (Bulwark) that
+    // same bit is the 草料棚 (Hay Bins) structure. Pairing it with the shipyard as a stage of one
+    // group would draw the shipyard because 草料棚 stands, and ask 草料棚 to be built before the
+    // shipyard.
+    private static readonly int[][] StageChains =
+    {
+        new[] { 0, 1, 2, 3, 4 },      // mage guild levels
+        new[] { 7, 8, 9 },            // fort, citadel, castle
+        new[] { 10, 11, 12, 13 },     // village hall, town hall, city hall, capitol
+    };
+
+    /// <summary>The exclusive-stage group a bit belongs to: guild levels, hall levels, fort stages, or a
+    /// dwelling together with its upgrade. Any other bit forms a group of one. The two stages of one
+    /// creature dwelling are found by name rather than by a fixed distance between the bits, because the
+    /// save keeps an upgrade in the town's own building range in some towns and in its dwelling range in
+    /// others, as measuring the flags of saved towns showed. The list is ordered from the cheapest stage
+    /// up, so asking whether a stage still stands only means looking at the stages after it.</summary>
+    public List<int> BuildingChain(int race, int bit)
+    {
+        foreach (var c in StageChains) if (Array.IndexOf(c, bit) >= 0) return c.ToList();
+        string? here = EnglishName(race, bit);
+        if (string.IsNullOrEmpty(here)) return new List<int> { bit };
+        bool up = here.StartsWith("Upg. ", StringComparison.Ordinal);
+        string mate = up ? here.Substring(5) : "Upg. " + here;
+        for (int b = 19; b < 44; b++)
+        {
+            if (b == bit) continue;
+            if (!string.Equals(EnglishName(race, b), mate, StringComparison.Ordinal)) continue;
+            return up ? new List<int> { b, bit } : new List<int> { bit, b };
+        }
+        return new List<int> { bit };
     }
 
     /// <summary>Premises of one bit: what the source pages state, plus what the exclusive stage groups
@@ -212,7 +261,7 @@ public sealed class TownBuildingTable
     {
         var list = Prereqs.TryGetValue(race, out var map) && map.TryGetValue(bit, out var recorded)
             ? recorded.ToList() : new List<int>();
-        var chain = Town.BuildingChainOf(bit);
+        var chain = BuildingChain(race, bit);
         int at = chain.IndexOf(bit);
         if (at > 0 && !list.Contains(chain[at - 1])) list.Insert(0, chain[at - 1]);
         return list;
@@ -255,7 +304,7 @@ public sealed class TownBuildingTable
         foreach (var b in premisesOf.Keys)
         {
             var ps = premisesOf[b];
-            var family = new HashSet<int>(Town.BuildingChainOf(b));
+            var family = new HashSet<int>(BuildingChain(race, b));
             int parent = -1;
             foreach (var p in ps) if (family.Contains(p)) { parent = p; break; }
             if (parent < 0)

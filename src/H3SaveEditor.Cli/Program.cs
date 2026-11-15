@@ -41,7 +41,9 @@ switch (command)
         break;
     case "-v":
     case "--version":
-        Console.WriteLine(I18n.T("H3SaveEditor.cli 1.0 (.NET port of h3sed 4.0)"));
+        // The version line is read from the build stamp (Directory.Build.props), not a literal
+        // that would go stale the moment the version is bumped.
+        Console.WriteLine(I18n.TF("H3SaveEditor.cli {0} (.NET port of h3sed 4.0)", BuildVersion()));
         break;
     default: PrintUsage(); break;
 }
@@ -65,6 +67,20 @@ static void PrintUsage()
     Console.WriteLine();
     Console.WriteLine("  --lang CODE                      " + I18n.T("interface language, e.g. en, zh"));
     Console.WriteLine("  --po FILE                        " + I18n.T("mount one translation file (.po or .mo)"));
+}
+
+// Same wording as the About box in the GUI: the version the build stamped, plus the first 8
+// characters of the commit when one is stamped, so a bug report can name the exact build.
+static string BuildVersion()
+{
+    var attr = typeof(Program).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute;
+    var info = attr?.InformationalVersion ?? "1.0";
+    int plus = info.IndexOf('+');
+    if (plus < 0) return info;
+    var sha = info[(plus + 1)..];
+    return info[..plus] + " (" + (sha.Length > 8 ? sha[..8] : sha) + ")";
 }
 
 static void RunLangs()

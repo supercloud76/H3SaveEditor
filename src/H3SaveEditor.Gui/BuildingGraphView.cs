@@ -6,19 +6,22 @@ using H3SaveEditor.Core;
 namespace H3SaveEditor.Gui;
 
 /// <summary>Every building a town can have, drawn as the building tree of the rule books: one box per
-/// building, an arrow from each box to the one that needs it, and the build order running top down. Each
-/// level is a row of boxes of its own, and an upgrade sits in the same row as the building it upgrades,
-/// which is what keeps a town's whole tree on a handful of rows instead of dozens. Boxes are placed so
-/// that a chain of buildings lines up in one vertical column: every box is pulled under the middle of the
-/// boxes that point to it, and where two boxes in a row want the same place the one with more arrows keeps
-/// it and the other slides the shortest way clear. An arrow takes the route with the fewest turns it can:
-/// straight down out of one box, one sideways run in the gap above the box that needs it, and straight down
-/// into that box; only where that straight part would cross a box is it stepped sideways through a narrow
-/// blank slot kept free in the rows it crosses. Several arrows may well lie on one another, which is what
-/// keeps the drawing quiet. The fill colour of a box says what kind of building it is - hall, fort, guild,
-/// market, dwelling - and the box inside it is a checkbox saying whether that building stands in the save.
-/// Clicking a box turns that building on or off. When the picture is wider than the panel it scrolls
-/// sideways, and the whole picture is centred. Every measure comes from the screen DPI.</summary>
+/// building, an arrow from each box to the one that needs it, and the build order running top down. Boxes
+/// of one kind - the colour a box wears - are kept together, and a stage of the tree that is too wide for
+/// the panel is split into a second band of boxes under the first instead of running sideways out of it,
+/// so the picture stays where it can be read and only ever grows taller. Boxes are placed so that a
+/// chain of buildings lines up in one vertical column: every box is pulled under the middle of the boxes
+/// that point to it, and where two boxes in one band want the same place the one with more arrows keeps
+/// it and the other slides the shortest way clear. An arrow takes the route with the fewest turns it
+/// can: straight down out of one box, one sideways run in the empty band between two rows, and straight
+/// down into the box below; where a straight part would cross a box it steps sideways through the space
+/// between boxes instead. Several lines may well lie on one another, which keeps the drawing quiet, and
+/// where two lines do genuinely cross, the line that goes across breaks into a small hop over the other
+/// so a crossing is never mistaken for a joint. The fill colour of a box says what kind of building it
+/// is - hall, fort, guild, market, dwelling, special - and the box inside it is a checkbox saying whether
+/// that building stands in the save; clicking a box turns that building on or off. The picture scrolls
+/// when it is taller than the panel, and the whole picture is centred. Every measure comes from the
+/// screen DPI.</summary>
 public sealed class BuildingGraphView : Panel
 {
     /// <summary>What kind of building a box is: the only thing the fill colour says now that the checkbox
@@ -97,6 +100,12 @@ public sealed class BuildingGraphView : Panel
     private List<Kind> ArrowKinds = new();
     // How wide the picture was made last time, so a test can check that the whole picture is centred.
     private int CanvasWidth;
+    // The width the picture is measured against. That is the panel's own width, except in a test that
+    // cannot show a window: a window that was never shown never lays its tabs out, so a docked panel
+    // keeps the small size it was designed with and the picture could only ever be the one wide row a
+    // narrow panel gets. Such a test names the width here instead.
+    private int? TestWidth;
+    int LayoutWidth => TestWidth ?? ClientSize.Width;
     private bool Laying;
 
     public BuildingGraphView()
@@ -161,20 +170,14 @@ public sealed class BuildingGraphView : Panel
         var items = Items.Select(n => n with { Level = Math.Max(0, n.Level) }).ToList();
         var byBit = items.ToDictionary(n => n.Bit);
 
-        // Step one: one row per level. An arrow that spans more than one level is given a blank slot in every
-        // row it crosses, so the part of the arrow that drops down runs through that empty space instead of
-        // through a box. A blank slot is numbered negative; a real building is its bit, which is never
-        // negative, so the two can never be mixed up.
+        // Step one: one row per level. An arrow that crosses other rows keeps no space for itself: its
+        // line runs down through the free space between the boxes, which step six picks, and a row too
+        // wide for the panel is split into bands in step four. The rows start as just the buildings, and
+        // every arrow says which boxes point to which, which is what the ordering and the pulling of
+        // steps two and five aim a box at.
         var rows = new SortedDictionary<int, List<int>>();
         var before = new Dictionary<int, List<int>>();
         var after = new Dictionary<int, List<int>>();
-        var routes = new List<(int From, int To, int FromLevel, int[] Slots)>();
-        int nextSlot = -1;
-
-        void OpenRow(int level)
-        {
-            if (!rows.TryGetValue(level, out var list)) rows[level] = list = new List<int>();
-        }
 
         void Join(int from, int to)
         {
@@ -186,43 +189,22 @@ public sealed class BuildingGraphView : Panel
 
         foreach (var n in items)
         {
-            OpenRow(n.Level);
-            if (!rows[n.Level].Contains(n.Bit)) rows[n.Level].Add(n.Bit);
+            if (!rows.TryGetValue(n.Level, out var list)) rows[n.Level] = list = new List<int>();
+            if (!list.Contains(n.Bit)) list.Add(n.Bit);
         }
+        var routes = new List<(int From, int To)>();
         foreach (var (from, to) in Edges)
         {
-            if (!byBit.TryGetValue(from, out var a) || !byBit.TryGetValue(to, out var b)) continue;
-            if (b.Level <= a.Level)
-            {
-                // A building and the stage it upgrades share a row, so their arrow runs sideways between the
-                // two boxes; it needs no corridor, and keeping it out of the slot bookkeeping is what stops a
-                // row from being widened by an arrow that never leaves it.
-                routes.Add((from, to, a.Level, Array.Empty<int>()));
-                continue;
-            }
-            var chain = new List<int>();
-            int previous = from;
-            for (int level = a.Level + 1; level < b.Level; level++)
-            {
-                OpenRow(level);
-                int slot = nextSlot--;
-                rows[level].Add(slot);
-                Join(previous, slot);
-                chain.Add(slot);
-                previous = slot;
-            }
-            Join(previous, to);
-            chain.Add(to);
-            routes.Add((from, to, a.Level, chain.ToArray()));
+            if (!byBit.TryGetValue(from, out var a) || !byBit.TryGetValue(to, out var b) || b.Level <= a.Level) continue;
+            Join(from, to);
+            routes.Add((from, to));
         }
         var levels = rows.Keys.ToList();
 
         // Step two: order each row by the average place of the boxes it is joined to, sweeping downwards and
-        // then upwards, which keeps the arrows short and untangled. A box or slot with nothing joined to it
-        // keeps the place it already has. The two stages of an upgrade are held as one unit through every
-        // sweep: the base leads and the upgraded stage rides immediately after it, so the averaging can
-        // never split a pair or turn it round, and the arrow between the two stays the short straight
-        // sideways run the picture is meant to show.
+        // A box with nothing joined to it keeps the place it already has. If two boxes ever do share a
+        // row they are held as one unit through every sweep, so the averaging can never split them and
+        // their sideways arrow stays the short run it was meant to be.
         var place = new Dictionary<int, double>();
         foreach (var list in rows.Values)
             for (int i = 0; i < list.Count; i++) place[list[i]] = i;
@@ -282,8 +264,8 @@ public sealed class BuildingGraphView : Panel
             }
         }
 
-        // Step three: measure every box and every blank slot. A box is the checkbox plus the name, so the
-        // picture is wide enough for a tick without covering the first letters of the building.
+        // Step three: measure every box. A box is the checkbox plus the name, so the picture is wide
+        // enough for a tick without covering the first letters of the building.
         int pad = S(6), gapX = S(14), marginX = S(16), headroom = S(14);
         int checkW = CheckSize() + S(6);
         var wide = new Dictionary<int, int>();
@@ -291,12 +273,7 @@ public sealed class BuildingGraphView : Panel
         foreach (var list in rows.Values)
             foreach (var id in list)
             {
-                if (!byBit.TryGetValue(id, out var n))
-                {
-                    wide[id] = S(12);
-                    tall[id] = 0;
-                    continue;
-                }
+                var n = byBit[id];
                 var face = n.Picked ? BoldFace ?? Font : Font;
                 var size = TextRenderer.MeasureText(n.Name, face, new Size(0, 0),
                     TextRendererFlags(n.Picked));
@@ -313,231 +290,486 @@ public sealed class BuildingGraphView : Panel
             foreach (var id in wide.Keys.ToList())
                 if (byBit.ContainsKey(id)) wide[id] = uniform;
 
-        // Step four: the height of the empty band between two rows. It only ever carries sideways runs that
-        // are allowed to lie on one another, so one height fits every band.
-        int GapHeight(int level) => S(28);
-
-        int RowWidth(int level)
+        // Step four: group the boxes by kind, and band the wide stages.
+        // A pair unit belongs to the kind of its first real box, and runs of units of one kind become
+        // blocks. The blocks are put in the order the positions of step two pull at, with a block that
+        // nothing points at keeping its place among the unpointed blocks, so the lines still run as
+        // straight as they can while one colour stays in one piece. Blocks are then packed into bands as
+        // wide as the panel, a block being cut when it cannot fit; a pair itself is never cut. The bands
+        // of one level stack one under another, which is how a wide stage of the tree keeps the picture
+        // inside the panel instead of running it out to a sideways bar.
+        var pairNeighbour = new Dictionary<int, int>();
+        foreach (var (from, to) in pairUp)
         {
-            var list = rows[level];
-            return list.Sum(id => wide[id]) + gapX * Math.Max(0, list.Count - 1);
+            pairNeighbour[from] = to;
+            if (!pairNeighbour.ContainsKey(to)) pairNeighbour[to] = from;
         }
 
-        int RowHeight(int level)
+        int KindOfUnit(List<int> unit) => (int)byBit[unit[0]].Kind;
+        int UnitWidth(List<int> unit)
         {
-            int height = 0;
-            foreach (var id in rows[level]) height = Math.Max(height, tall[id]);
-            return height;
+            int total = 0;
+            foreach (var m in unit) total += wide[m];
+            return total + gapX * (unit.Count - 1);
         }
 
-        // Step five: where each box sits inside its row. Step two only decided the order; here every box is
-        // pulled under the middle of the boxes that point to it, and a box with nothing pointing to it keeps
-        // the place it has. Two boxes that want the same place are sorted out one at a time: the first keeps
-        // what it asked for and the next starts just clear of it, and afterwards a box is only ever moved
-        // left, never right, so a push is never passed along the row. That is what makes a chain of
-        // buildings into one vertical column, with a straight drop for the arrow in it. An upgrade pair is
-        // one cell of this step, not two: the pair is moved, measured and packed as one whole, so the two
-        // boxes never drift apart and their arrow stays the short run across the gap between them.
-        var cellsOfRow = new Dictionary<int, List<List<int>>>();
+        // A band is only worth cutting when two boxes really fit side by side. Below that a cut leaves
+        // one box to a band, and an arrow that skips such a band has nowhere to go round the box in it,
+        // so the whole level stays on one row and the picture is scrolled sideways instead.
+        int room = LayoutWidth - 2 * marginX;
+        int avail = room < 2 * uniform + gapX ? int.MaxValue / 4 : room;
+        var bandOf = new Dictionary<int, int>();
+        var newRows = new SortedDictionary<int, List<int>>();
+        int bandNo = 0;
         foreach (var level in levels)
         {
             var row = rows[level];
-            var cells = new List<List<int>>();
+            var units = new List<List<int>>();
+            var usedU = new HashSet<int>();
             for (int k = 0; k < row.Count; k++)
-                if (pairUp.TryGetValue(row[k], out var up) && k + 1 < row.Count && row[k + 1] == up)
+                if (!usedU.Contains(row[k]))
                 {
-                    cells.Add(new List<int> { row[k], up });
-                    k++;
+                    var unit = new List<int> { row[k] };
+                    usedU.Add(row[k]);
+                    if (pairNeighbour.TryGetValue(row[k], out var mate) && !usedU.Contains(mate)
+                        && row.IndexOf(mate) == k + 1) { unit.Add(mate); usedU.Add(mate); k++; }
+                    units.Add(unit);
                 }
-                else cells.Add(new List<int> { row[k] });
-            cellsOfRow[level] = cells;
-        }
 
-        var left = new Dictionary<int, int>();
-
-        int CellWide(List<int> cell)
-        {
-            int total = 0;
-            for (int k = 0; k < cell.Count; k++) total += wide[cell[k]] + (k > 0 ? gapX : 0);
-            return total;
-        }
-
-        void PutCell(List<int> cell, int at)
-        {
-            foreach (var m in cell) { left[m] = at; at += wide[m] + gapX; }
-        }
-
-        int CellWant(List<int> cell, bool downwards)
-        {
-            var joined = downwards ? before : after;
-            int total = 0, found = 0;
-            foreach (var m in cell)
-                if (joined.TryGetValue(m, out var list))
-                    foreach (var other in list)
-                        if (left.TryGetValue(other, out var where) && wide.TryGetValue(other, out var otherWidth))
-                        { total += where + otherWidth / 2; found++; }
-            if (found == 0) return left[cell[0]];
-            return Math.Max(marginX, total / found - CellWide(cell) / 2);
-        }
-
-        foreach (var level in levels)
-        {
-            int x = marginX;
-            foreach (var cell in cellsOfRow[level])
+            var blocks = new List<(int Kind, List<List<int>> Members)>();
+            foreach (var unit in units)
             {
-                PutCell(cell, x);
-                x += CellWide(cell) + gapX;
+                int kind = KindOfUnit(unit);
+                if (blocks.Count > 0 && blocks[blocks.Count - 1].Kind == kind)
+                    blocks[blocks.Count - 1].Members.Add(unit);
+                else blocks.Add((kind, new List<List<int>> { unit }));
             }
-        }
+            var pulled = new List<(double At, List<List<int>> Members)>();
+            foreach (var block in blocks)
+            {
+                double total = 0;
+                int found = 0;
+                foreach (var unit in block.Members)
+                    foreach (var m in unit)
+                    {
+                        double down = NeighbourPlace(m, true), up = NeighbourPlace(m, false);
+                        double v = down == double.MaxValue ? up : down;
+                        if (v != double.MaxValue) { total += v; found++; }
+                    }
+                pulled.Add((found == 0 ? double.MaxValue : total / found, block.Members));
+            }
+            var ordered = pulled
+                .OrderBy(p => p.At == double.MaxValue ? 1 : 0)
+                .ThenBy(p => p.At == double.MaxValue ? 0.0 : p.At)
+                .ToList();
 
-        for (int pass = 0; pass < 6; pass++)
+            List<int> band = new();
+            int width = -gapX, unitsAt = 0, cut = -1;
+            void FlushBand()
+            {
+                if (band.Count > 0) newRows[bandNo] = band;
+                bandNo++;
+                band = new List<int>();
+                width = -gapX; unitsAt = 0; cut = -1;
+            }
+            foreach (var pulledBlock in ordered)
+                foreach (var unit in pulledBlock.Members)
+                {
+                    bool pairUnit = unit.Count > 1;
+                    if (unitsAt > 0 && width + gapX + UnitWidth(unit) > avail && (!pairUnit || unitsAt > cut))
+                        FlushBand();
+                    band.AddRange(unit);
+                    foreach (var m in unit) bandOf[m] = bandNo;
+                    width += gapX + UnitWidth(unit);
+                    unitsAt++;
+                    if (pairUnit) cut = unitsAt;
+                }
+            FlushBand();
+        }
+        rows = newRows;
+        levels = rows.Keys.ToList();
+
+        // Everything from here on turns the order of a row into boxes and arrows, so it is kept together
+        // in one place: step seven needs to try another order and see the picture that order gives. The
+        // empty band between two rows only ever carries sideways runs that are allowed to lie on one
+        // another, so one height fits every band. Nothing below changes which building may be built
+        // after which, so the arrows say the same thing whichever way the rows are ordered, and only
+        // where the lines go is decided again.
+        int gapBand = S(28);
+        void Place()
         {
-            bool downwards = pass % 2 == 0;
+            // Step five: where each box sits inside its row. Step two only decided the order; here every box is
+            // pulled under the middle of the boxes that point to it, and a box with nothing pointing to it keeps
+            // the place it has. Two boxes that want the same place are sorted out one at a time: the first keeps
+            // what it asked for and the next starts just clear of it, and afterwards a box is only ever moved
+            // left, never right, so a push is never passed along the row. That is what makes a chain of
+            // buildings into one vertical column, with a straight drop for the arrow in it. Two boxes that ever
+            // do share a row are moved, measured and packed as one whole, so they never drift apart and their
+            // arrow stays the short run across the gap between them.
+            var cellsOfRow = new Dictionary<int, List<List<int>>>();
+            foreach (var level in levels)
+            {
+                var row = rows[level];
+                var cells = new List<List<int>>();
+                for (int k = 0; k < row.Count; k++)
+                {
+                    var cell = new List<int> { row[k] };
+                    if (pairNeighbour.TryGetValue(row[k], out var mate) && k + 1 < row.Count && row[k + 1] == mate)
+                    { cell.Add(mate); k++; }
+                    cells.Add(cell);
+                }
+                cellsOfRow[level] = cells;
+            }
+
+            var left = new Dictionary<int, int>();
+
+            int CellWide(List<int> cell)
+            {
+                int total = 0;
+                for (int k = 0; k < cell.Count; k++) total += wide[cell[k]] + (k > 0 ? gapX : 0);
+                return total;
+            }
+
+            void PutCell(List<int> cell, int at)
+            {
+                foreach (var m in cell) { left[m] = at; at += wide[m] + gapX; }
+            }
+
+            int CellWant(List<int> cell, bool downwards)
+            {
+                var joined = downwards ? before : after;
+                int total = 0, found = 0;
+                foreach (var m in cell)
+                    if (joined.TryGetValue(m, out var list))
+                        foreach (var other in list)
+                            if (left.TryGetValue(other, out var where) && wide.TryGetValue(other, out var otherWidth))
+                            { total += where + otherWidth / 2; found++; }
+                if (found == 0) return left[cell[0]];
+                return Math.Max(marginX, total / found - CellWide(cell) / 2);
+            }
+
+            foreach (var level in levels)
+            {
+                int x = marginX;
+                foreach (var cell in cellsOfRow[level])
+                {
+                    PutCell(cell, x);
+                    x += CellWide(cell) + gapX;
+                }
+            }
+
+            for (int pass = 0; pass < 6; pass++)
+            {
+                bool downwards = pass % 2 == 0;
+                for (int i = 0; i < levels.Count; i++)
+                {
+                    int level = downwards ? levels[i] : levels[levels.Count - 1 - i];
+                    var list = cellsOfRow[level];
+                    var want = list.Select(cell => CellWant(cell, downwards)).ToArray();
+                    // A band was chosen in step four because its boxes fit the panel side by side, so the
+                    // pull may ask for places but may not spread a band past that width: the picture is
+                    // meant to grow taller, not wider. The last box of a band therefore has a furthest
+                    // place, and every box before it a furthest place that still leaves room for the boxes
+                    // after it. A band that is wider than the panel even when packed tight - one very long
+                    // name, or a panel too narrow for two boxes - keeps its own packed width instead.
+                    var suffix = new int[list.Count];
+                    for (int k = list.Count - 1; k >= 0; k--)
+                        suffix[k] = CellWide(list[k]) + (k + 1 < list.Count ? gapX + suffix[k + 1] : 0);
+                    int rightEdge = marginX + Math.Max(avail, suffix[0]);
+                    var at = new int[list.Count];
+                    for (int k = 0; k < list.Count; k++)
+                    {
+                        int lower = k == 0 ? marginX : at[k - 1] + CellWide(list[k - 1]) + gapX;
+                        int further = rightEdge - suffix[k];
+                        at[k] = Math.Min(Math.Max(want[k], lower), Math.Max(lower, further));
+                    }
+                    for (int k = list.Count - 1; k >= 0; k--)
+                    {
+                        int lower = k == 0 ? marginX : at[k - 1] + CellWide(list[k - 1]) + gapX;
+                        int slack = k == list.Count - 1 ? rightEdge - suffix[k]
+                            : Math.Min(rightEdge - suffix[k], at[k + 1] - CellWide(list[k]) - gapX);
+                        at[k] = Math.Min(Math.Max(want[k], lower), Math.Max(lower, slack));
+                    }
+                    for (int k = 0; k < list.Count; k++) PutCell(list[k], at[k]);
+                }
+            }
+
+            // The picture is centred as a whole, not row by row: centring each row on its own is what pulled
+            // a vertical chain apart into a zigzag. The real boxes are what gets centred, and the picture is
+            // never made narrower than the panel, which is what keeps a centred picture centred when a
+            // vertical bar appears.
+            var middle = new Dictionary<int, int>();
+            int minAll = int.MaxValue, maxAll = int.MinValue, minReal = int.MaxValue, maxReal = int.MinValue;
+            foreach (var list in rows.Values)
+                foreach (var id in list)
+                {
+                    int edgeRight = left[id] + wide[id];
+                    minAll = Math.Min(minAll, left[id]);
+                    maxAll = Math.Max(maxAll, edgeRight);
+                    middle[id] = left[id] + wide[id] / 2;
+                    if (byBit.ContainsKey(id))
+                    {
+                        minReal = Math.Min(minReal, left[id]);
+                        maxReal = Math.Max(maxReal, edgeRight);
+                    }
+                }
+            int canvas = LayoutWidth;
+            if (maxAll - minAll + 2 * marginX > canvas) canvas = maxAll - minAll + 2 * marginX;
+            int shift = (canvas - (maxReal - minReal)) / 2 - minReal;
+            if (minAll + shift < 0) shift = -minAll;
+            if (maxAll + shift + marginX > canvas) canvas = maxAll + shift + marginX;
+            CanvasWidth = canvas;
+
+            var topOfBand = new Dictionary<int, int>();
+            var heightOfBand = new Dictionary<int, int>();
+            int rowTop = headroom;
             for (int i = 0; i < levels.Count; i++)
             {
-                int level = downwards ? levels[i] : levels[levels.Count - 1 - i];
-                var list = cellsOfRow[level];
-                var want = list.Select(cell => CellWant(cell, downwards)).ToArray();
-                var at = new int[list.Count];
-                int previous = int.MinValue / 4;
-                for (int k = 0; k < list.Count; k++)
+                int band = levels[i];
+                if (i > 0) rowTop += gapBand;
+                int height = 0;
+                foreach (var id in rows[band]) height = Math.Max(height, tall[id]);
+                foreach (var id in rows[band])
                 {
-                    at[k] = Math.Max(want[k], previous);
-                    previous = at[k] + CellWide(list[k]) + gapX;
+                    middle[id] += shift;
+                    if (byBit.ContainsKey(id))
+                        Boxes[id] = new Rectangle(left[id] + shift, rowTop, wide[id], height);
                 }
-                for (int k = list.Count - 1; k >= 0; k--)
-                {
-                    int lower = k == 0 ? marginX : at[k - 1] + CellWide(list[k - 1]) + gapX;
-                    int slack = k == list.Count - 1 ? int.MaxValue / 4 : at[k + 1] - CellWide(list[k]) - gapX;
-                    at[k] = Math.Min(Math.Max(want[k], lower), Math.Max(lower, slack));
-                }
-                for (int k = 0; k < list.Count; k++) PutCell(list[k], at[k]);
+                topOfBand[band] = rowTop;
+                heightOfBand[band] = height;
+                rowTop += height;
             }
-        }
 
-        // The picture is centred as a whole, not row by row: centring each row on its own is what pulled a
-        // vertical chain apart into a zigzag. The real boxes are what gets centred, and the picture is made
-        // wide enough that the blank slots an arrow runs through stay inside it.
-        var middle = new Dictionary<int, int>();
-        int minAll = int.MaxValue, maxAll = int.MinValue, minReal = int.MaxValue, maxReal = int.MinValue;
-        foreach (var list in rows.Values)
-            foreach (var id in list)
+            int bottom = topOfBand[levels[levels.Count - 1]] + heightOfBand[levels[levels.Count - 1]];
+
+            // How many boxes an upright line at one x runs through between two heights. Touching a top or a
+            // bottom edge is not crossing, so the box a line starts from and the one it ends at are never
+            // counted against it. Zero means the way down is clear.
+            int CrossedDown(int x, int fromY, int toY)
             {
-                int edgeRight = left[id] + wide[id];
-                minAll = Math.Min(minAll, left[id]);
-                maxAll = Math.Max(maxAll, edgeRight);
-                middle[id] = left[id] + wide[id] / 2;
-                if (byBit.ContainsKey(id))
-                {
-                    minReal = Math.Min(minReal, left[id]);
-                    maxReal = Math.Max(maxReal, edgeRight);
-                }
+                var a = new Point(x, fromY);
+                var b = new Point(x, toY);
+                int crossed = 0;
+                foreach (var r in Boxes.Values)
+                    if (ThroughBox(a, b, r)) crossed++;
+                return crossed;
             }
-        if (minReal == int.MaxValue) { minReal = minAll; maxReal = maxAll; }
-        int widestRow = 0;
-        foreach (var level in levels) widestRow = Math.Max(widestRow, RowWidth(level));
-        int canvas = Math.Max(maxAll - minAll + 2 * marginX, Math.Max(widestRow + 2 * marginX, ClientSize.Width));
-        int shift = (canvas - (maxReal - minReal)) / 2 - minReal;
-        if (minAll + shift < 0) shift = -minAll;
-        if (maxAll + shift + marginX > canvas) canvas = maxAll + shift + marginX;
-        CanvasWidth = canvas;
 
-        var topOfRow = new Dictionary<int, int>();
-        var heightOfRow = new Dictionary<int, int>();
-        int rowTop = headroom;
-        for (int i = 0; i < levels.Count; i++)
-        {
-            int level = levels[i];
-            if (i > 0) rowTop += GapHeight(level);
-            int height = RowHeight(level);
-            foreach (var id in rows[level])
+            // Places in one row where a line may come down without touching a box: the middle of the space
+            // between two neighbouring boxes, and the space at either end of the row. A space too narrow for a
+            // line is never offered, so a line never ends up scraping the side of a box.
+            List<int> GapPlaces(int level)
             {
-                middle[id] += shift;
-                if (byBit.ContainsKey(id))
-                    Boxes[id] = new Rectangle(left[id] + shift, rowTop, wide[id], height);
+                var places = new List<int>();
+                if (!rows.TryGetValue(level, out var list)) return places;
+                var run = list.Where(id => Boxes.ContainsKey(id)).Select(id => Boxes[id]).OrderBy(r => r.X).ToList();
+                if (run.Count == 0) return places;
+                int least = S(8);
+                for (int i = 0; i + 1 < run.Count; i++)
+                {
+                    int from = run[i].Right, until = run[i + 1].X;
+                    if (until - from > least) places.Add((from + until) / 2);
+                }
+                if (run[0].X - marginX > least) places.Add((marginX + run[0].X) / 2);
+                int lastRight = run[run.Count - 1].Right;
+                if (CanvasWidth - marginX - lastRight > least) places.Add((lastRight + CanvasWidth - marginX) / 2);
+                return places;
             }
-            topOfRow[level] = rowTop;
-            heightOfRow[level] = height;
-            rowTop += height;
-        }
 
-        // Whether a straight line down at one x between two heights stays clear of every box. Touching a top
-        // or a bottom edge is not crossing, so the box a line starts from and the one it ends at are never
-        // counted against it.
-        bool StraightDown(int x, int fromY, int toY)
-        {
-            var a = new Point(x, fromY);
-            var b = new Point(x, toY);
-            foreach (var r in Boxes.Values)
-                if (ThroughBox(a, b, r)) return false;
-            return true;
-        }
-
-        // Step six: the fewest turns there can be. An upgrade and the building it upgrades share a row, so
-        // that arrow is one straight sideways run in the gap between the two boxes. Anything else goes
-        // straight down out of one box, one sideways run in the empty band above the box that needs it, and
-        // straight down into that box; that straight part is only taken when it does not cross a box, and
-        // where it would, the line is stepped sideways instead, through the blank slots kept free in the rows
-        // it passes. Every arrow uses the middle of a band, so lines that come out alike simply coincide,
-        // which is what keeps the drawing quiet.
-        foreach (var e in routes)
-        {
-            var path = new List<Point>();
-            if (Boxes.TryGetValue(e.From, out var from) && Boxes.TryGetValue(e.To, out var to))
+            // Step six: the fewest turns there can be. Two boxes that ever share a band are joined by one
+            // straight sideways run in the gap between them. Every other arrow leaves one box straight down
+            // and on its way to the box below crosses only the bands in between. Each band it crosses has
+            // free space between its boxes, so the line turns in the empty band above and comes down
+            // through that space; where several places are clear it takes the nearest, which keeps the
+            // turns few and makes lines that come out alike simply coincide. A band that offers nothing
+            // clear takes the place crossing the fewest boxes, and step seven reorders the rows until a
+            // clear one appears.
+            //
+            // The boxes and the arrows belong to the order being tried, so a new try starts from nothing:
+            // leaving the lines of the try before on the picture is what made the picture look tangled.
+            ArrowPaths = new List<List<Point>>();
+            ArrowKinds = new List<Kind>();
+            foreach (var (from, to) in routes)
             {
-                int startX = from.X + from.Width / 2, endX = to.X + to.Width / 2;
-                if (from.Y == to.Y)
+                var path = new List<Point>();
+                if (Boxes.TryGetValue(from, out var boxFrom) && Boxes.TryGetValue(to, out var boxTo))
                 {
-                    int y = from.Y + from.Height / 2;
-                    if (to.X >= from.X) { path.Add(new Point(from.Right - 1, y)); path.Add(new Point(to.X, y)); }
-                    else { path.Add(new Point(from.X, y)); path.Add(new Point(to.Right - 1, y)); }
-                }
-                else if (e.Slots.Length == 0)
-                {
-                    // Only one row lies between the two boxes, so the band above the lower box is certain to
-                    // be empty and the line cannot cross anything.
-                    int bandY = topOfRow[byBit[e.To].Level] - GapHeight(byBit[e.To].Level) / 2;
-                    path.Add(new Point(startX, from.Bottom));
-                    path.Add(new Point(startX, bandY));
-                    path.Add(new Point(endX, bandY));
-                    path.Add(new Point(endX, to.Top));
-                }
-                else
-                {
-                    int lastLevel = e.FromLevel + e.Slots.Length;
-                    int bandY = topOfRow[lastLevel] - GapHeight(lastLevel) / 2;
-                    path.Add(new Point(startX, from.Bottom));
-                    if (StraightDown(startX, from.Bottom, bandY))
+                    int startX = boxFrom.X + boxFrom.Width / 2, endX = boxTo.X + boxTo.Width / 2;
+                    if (boxFrom.Y == boxTo.Y)
                     {
-                        path.Add(new Point(startX, bandY));
-                        path.Add(new Point(endX, bandY));
+                        int y = boxFrom.Y + boxFrom.Height / 2;
+                        if (boxTo.X >= boxFrom.X) { path.Add(new Point(boxFrom.Right - 1, y)); path.Add(new Point(boxTo.X, y)); }
+                        else { path.Add(new Point(boxFrom.X, y)); path.Add(new Point(boxTo.Right - 1, y)); }
                     }
                     else
                     {
-                        int runX = startX;
-                        for (int i = 0; i < e.Slots.Length; i++)
+                        path.Add(new Point(startX, boxFrom.Bottom));
+                        int runX = startX, runY = boxFrom.Bottom;
+                        int bandFrom = bandOf[from], bandTo = bandOf[to];
+                        // Down is walked a band at a time. The space between a band's boxes is free, and
+                        // the line goes sideways in the empty band above it and down through that space.
+                        // A place is taken only when the whole part below it is clear, and of the clear
+                        // places the nearest is taken, so the line turns as seldom as it can. Where
+                        // nothing is clear the place that crosses the fewest boxes is taken, and step
+                        // seven moves the row order until a clear one appears.
+                        for (int band = bandFrom + 1; band < bandTo; band++)
                         {
-                            int level = e.FromLevel + 1 + i;
-                            int y = topOfRow[level] - GapHeight(level) / 2;
-                            path.Add(new Point(runX, y));
-                            path.Add(new Point(middle[e.Slots[i]], y));
-                            runX = middle[e.Slots[i]];
+                            int above = topOfBand[band] - gapBand / 2;
+                            int below = topOfBand[band + 1] - gapBand / 2;
+                            if (below <= runY) continue;
+                            int fromY = Math.Max(runY, above);
+                            var free = new List<int> { runX };
+                            free.AddRange(GapPlaces(band));
+                            int chosen = runX, fewest = int.MaxValue;
+                            foreach (int x in free.Distinct().OrderBy(x => Math.Abs(x - runX)))
+                            {
+                                int crossed = CrossedDown(x, fromY, below);
+                                if (crossed == 0) { chosen = x; break; }
+                                if (crossed < fewest) { fewest = crossed; chosen = x; }
+                            }
+                            if (chosen != runX)
+                            {
+                                path.Add(new Point(runX, fromY));
+                                path.Add(new Point(chosen, fromY));
+                                runX = chosen;
+                            }
+                            path.Add(new Point(runX, below));
+                            runY = below;
                         }
-                        path.Add(new Point(endX, bandY));
+                        // The last turn is made in the empty band above the box the arrow points at,
+                        // which is why the drop into that box can never cross anything.
+                        int closeY = topOfBand[bandTo] - gapBand / 2;
+                        path.Add(new Point(runX, closeY));
+                        path.Add(new Point(endX, closeY));
+                        path.Add(new Point(endX, boxTo.Top));
                     }
-                    path.Add(new Point(endX, to.Top));
                 }
+                ArrowPaths.Add(path);
+                ArrowKinds.Add(Items.First(n => n.Bit == from).Kind);
             }
-            ArrowPaths.Add(path);
-            ArrowKinds.Add(Items.First(n => n.Bit == e.From).Kind);
+
+            var needed = new Size(canvas, Math.Max(0, bottom + headroom));
+            // Writing the scroll size makes Windows move the scroll thumb, so writing it when nothing changed is
+            // what makes a thumb being dragged jump around. Only write it when the picture really changed size.
+            if (AutoScrollMinSize != needed) AutoScrollMinSize = needed;
         }
 
-        int bottom = topOfRow[levels[levels.Count - 1]] + heightOfRow[levels[levels.Count - 1]];
-        var needed = new Size(canvas, Math.Max(0, bottom + headroom));
-        // Writing the scroll size makes Windows move the scroll thumb, so writing it when nothing changed is
-        // what makes a thumb being dragged jump around. Only write it when the picture really changed size.
-        if (AutoScrollMinSize != needed) AutoScrollMinSize = needed;
+        // The rows as they stand are handed to the measuring below, which reads them from these
+        // three fields. A trial swap only changes the order inside a row, which is the same list, so
+        // handing them over once here is enough for every weighing that follows.
+        Levels = levels;
+        Rows = rows;
+        NodesByBit = byBit;
+        Place();
+
+        // What makes a picture good is weighed in one place, Weigh. An arrow running through the middle
+        // of a box is never accepted, so any order that avoids them beats one that has them; after that
+        // keeping the boxes of one kind together comes first, because the colour grouping is what the
+        // picture is read by; after that fewer crossings, which are drawn with a small hop where they do
+        // happen; and only then fewer turns. One broken colour group is worth as much as all the
+        // crossings a band could hold, and more than any number of turns.
+        static ulong Weigh((int ThroughBoxes, int KindChanges, int Crossings, int Turns, List<string> Faults) picture)
+            => ((ulong)(uint)picture.ThroughBoxes << 48) | ((ulong)(uint)picture.KindChanges << 32)
+               | ((ulong)(uint)picture.Crossings << 16) | (uint)picture.Turns;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var paired = new HashSet<int>(pairUp.Keys);
+        foreach (var other in pairUp.Values) paired.Add(other);
+        ulong best = Weigh(MeasurePicture());
+        // Trying a swap redraws the picture in the new order, and undoing the swap only puts the order back;
+        // the boxes and arrows would then belong to the order that was tried and thrown away. This says
+        // whether what is on the screen is the order it should be, so the last thing step seven does, when
+        // it is not, is to draw the best order once more.
+        bool placed = true;
+        while (true)
+        {
+            bool improved = false;
+            foreach (var level in levels)
+            {
+                var row = rows[level];
+                for (int k = 0; k + 1 < row.Count; k++)
+                {
+                    if (paired.Contains(row[k]) || paired.Contains(row[k + 1])) continue;
+                    (row[k], row[k + 1]) = (row[k + 1], row[k]);
+                    Place();
+                    ulong now = Weigh(MeasurePicture());
+                    if (now < best)
+                    {
+                        best = now;
+                        improved = true;
+                        placed = true;
+                    }
+                    else
+                    {
+                        (row[k], row[k + 1]) = (row[k + 1], row[k]);
+                        placed = false;
+                    }
+                }
+                if (clock.ElapsedMilliseconds > 100) break;
+            }
+            if (!improved || clock.ElapsedMilliseconds > 100) break;
+        }
+        if (!placed) Place();
+        // A swap may be taken back if the picture it makes does not weigh better, so the last thing done
+        // here when it was is to draw the best order once more. Swaps are judged by the same Weigh as
+        // everything else, so they can never quietly break the colour grouping that step four built:
+        // moving one box out of its kind costs the same as some sixty-five thousand crossings would.
     }
+    /// <summary>Measure the picture as it now stands: how many arrows run through a box, how often they
+    /// turn, and how many times one runs straight across the middle of another. The same three numbers are
+    /// what the layout is judged by while it is being worked out, and what a test reads afterwards, so the
+    /// picture is weighed in exactly one place. A point is left out when the one before it is the same,
+    /// because a line that stops and goes on again has no corner there. Every part of every arrow is kept
+    /// with the arrow it belongs to, and the lines are all either flat or upright, so a crossing is one
+    /// upright part meeting one flat part well inside both of them: meeting at an end is a joint, which the
+    /// picture means to have, and an arrow meeting itself is not two arrows meeting.</summary>
+    private (int ThroughBoxes, int KindChanges, int Crossings, int Turns, List<string> Faults) MeasurePicture()
+    {
+        var drawn = NormalizeArrowPaths(0, 0);
+        var placed = Boxes.Values.ToList();
+        var faults = new List<string>();
+
+        // An arrow through the middle of a box is the one thing never accepted, and it is reported by name
+        // so a test says which box it was.
+        int throughBoxes = 0, turns = 0;
+        for (int d = 0; d < drawn.Count; d++)
+        {
+            var path = drawn[d];
+            for (int i = 0; i + 1 < path.Count; i++)
+                foreach (var r in placed)
+                    if (ThroughBox(path[i], path[i + 1], r))
+                    {
+                        throughBoxes++;
+                        var bit = Boxes.First(kv => kv.Value == r).Key;
+                        faults.Add("arrow_through_a_box box " + bit + " (" + r.X + "," + r.Y + ") seg "
+                            + path[i].X + "," + path[i].Y + " to " + path[i + 1].X + "," + path[i + 1].Y);
+                        break;
+                    }
+            for (int i = 1; i + 1 < path.Count; i++)
+                if ((path[i - 1].X == path[i].X) != (path[i].X == path[i + 1].X)) turns++;
+        }
+
+        // A box of one colour next to a box of another is where the eye has to jump. Only neighbours inside
+        // one row count; a row that holds nothing is weighed by the next line, and the order of the rows
+        // themselves is not a colour change.
+        int kindChanges = 0;
+        if (Rows != null && NodesByBit != null && Levels != null)
+            foreach (var level in Levels)
+            {
+                var row = Rows[level];
+                int prev = -1;
+                for (int k = 0; k < row.Count; k++)
+                {
+                    if (!NodesByBit.TryGetValue(row[k], out var node)) continue;
+                    int kind = (int)node.Kind;
+                    if (prev >= 0 && kind != prev) kindChanges++;
+                    prev = kind;
+                }
+            }
+
+        int crossings = CrossingHops(BuildSegments(drawn)).Count;
+        return (throughBoxes, kindChanges, crossings, turns, faults);
+    }
+
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -563,8 +795,46 @@ public sealed class BuildingGraphView : Panel
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             return;
         }
-        for (int i = 0; i < ArrowPaths.Count; i++) Arrow(g, ArrowPaths[i], ArrowKinds[i], dx, dy);
         int pad = S(6), side = CheckSize();
+
+        // The lines are normalised once with the scroll offset folded in, so the picture, the crossings
+        // between them and the hops over those crossings all share one set of screen coordinates.
+        // Folding the offset in here, instead of adding it to the boxes and leaving the lines out, is
+        // what keeps the lines stuck to their boxes while the picture is scrolled. Weighing on the exact
+        // points that get drawn is still what tells a crossing apart from a joint.
+        var drawn = NormalizeArrowPaths(dx, dy);
+        var parts = BuildSegments(drawn);
+        var hopsOf = new List<List<Point>>(drawn.Count);
+        for (int n = 0; n < drawn.Count; n++) hopsOf.Add(new List<Point>());
+        foreach (var cross in CrossingHops(parts))
+            hopsOf[cross.OnArrow].Add(new Point(cross.X, cross.Y));
+        // Work out first where every arrow will really draw its arcs, then let every flat line break
+        // at those places: two arrows can lie along one stretch of line, and if only the one whose
+        // crossing it is breaks, the other still paints a solid line through the arc. Only the arrow
+        // the crossing belongs to draws the arc itself, so one arc stays exactly one arc.
+        int hopR = Math.Max(3, S(4));
+        var ownArcs = new List<List<Point>>(drawn.Count);
+        var allArcs = new List<Point>();
+        for (int i = 0; i < drawn.Count; i++)
+        {
+            var at = PlanArcPositions(drawn[i], hopsOf[i], hopR);
+            ownArcs.Add(at);
+            foreach (var a in at)
+                if (!allArcs.Any(o => o.X == a.X && o.Y == a.Y)) allArcs.Add(a);
+        }
+        LastDrawnArcs.Clear();
+        foreach (var a in allArcs) LastDrawnArcs.Add((a.X, a.Y, hopR));
+        // Where two arrows truly meet at a point the dot says so: a shared start where siblings fork,
+        // an elbow where one arrow turns and the other runs on, or a T where one ends on the middle
+        // of the other. These are the "actual intersections" of the picture, drawn as a point so a
+        // joint never reads like the pass-through crossings, which hop instead of joining. A point
+        // that already hops is not a joint and gets no dot.
+        int dotR = Math.Max(2, hopR - 2);
+        var dots = FindJoints(drawn).Where(j => !allArcs.Any(a => a.X == j.X && a.Y == j.Y)).ToList();
+        LastDrawnDots.Clear();
+        foreach (var j in dots) LastDrawnDots.Add((j.X, j.Y, dotR));
+        for (int i = 0; i < ArrowPaths.Count; i++)
+            Arrow(g, drawn[i], ownArcs[i], allArcs, ArrowKinds[i]);
         foreach (var n in Items)
         {
             if (!Boxes.TryGetValue(n.Bit, out var box)) continue;
@@ -599,12 +869,37 @@ public sealed class BuildingGraphView : Panel
                 SystemColors.WindowText,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextRendererFlags(n.Picked));
         }
+        // The dots go on last, above everything: a joint sits where one line meets another, and that
+        // point is often the edge of a box. Drawn before the boxes, every such dot was buried to half
+        // a circle under the fill; drawn after, it stays the whole point the picture means to say.
+        foreach (var j in dots)
+            g.FillEllipse(Brushes.Black, j.X - dotR, j.Y - dotR, 2 * dotR, 2 * dotR);
+    }
+
+    /// <summary>The arcs the last drawn picture placed: centre point and radius. Only read by tests;
+    /// an automatic check uses it to verify in the saved picture that no line runs under an arc.</summary>
+    private readonly List<(int X, int Y, int R)> LastDrawnArcs = new();
+
+    /// <summary>The junction dots the last drawn picture placed: centre point and radius. Only read by
+    /// tests; an automatic check uses it to verify in the saved picture that each dot is really there.</summary>
+    private readonly List<(int X, int Y, int R)> LastDrawnDots = new();
+
+    /// <summary>Hook: name the width the picture should be measured against. The panel's own width is used
+    /// otherwise; see TestWidth for why a test has to say it instead.</summary>
+    public void TestPanelWidth(int width)
+    {
+        TestWidth = width > 0 ? width : null;
+        // The width is the whole input of the banding, so naming it has to lay the picture out again:
+        // a test that names it after the town was drawn would otherwise look at the picture the tiny
+        // width of an unshown panel had produced.
+        PlaceBoxes();
+        Invalidate();
     }
 
     /// <summary>Draw the picture into a file of its own at a chosen size and scroll position, which is how a
     /// test looks at the drawing: a control inside a form that was never shown does not paint itself, and
     /// this is also the only way to see the picture as it looks after a bar was dragged.</summary>
-    public void TestRender(string path, int width, int height, int scrollX, int scrollY)
+    public void TestRender(string? path, int width, int height, int scrollX, int scrollY)
     {
         using var bmp = new Bitmap(Math.Max(1, width), Math.Max(1, height));
         using (var g = Graphics.FromImage(bmp))
@@ -612,37 +907,84 @@ public sealed class BuildingGraphView : Panel
             g.Clear(BackColor);
             DrawPicture(g, -scrollX, -scrollY);
         }
-        bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        if (!string.IsNullOrEmpty(path))
+            bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
     }
 
-    /// <summary>An arrow made of the lines PlaceBoxes worked out, moved to where the picture is scrolled to,
-    /// with its point at the end of the last part, whichever way that runs: down into a building below, or
-    /// sideways into the stage an upgrade turns into.</summary>
-    private void Arrow(Graphics g, List<Point> path, Kind kind, int dx, int dy)
+    /// <summary>Hook: name every arc and junction dot the picture places, as "arc x,y,r" and "dot x,y,r"
+    /// lines. The picture is drawn into memory at the named size first, so the positions are exactly
+    /// the ones a saved picture of the same size holds, and a check can look at each one in that file.</summary>
+    public string TestCrossMarks(int width, int height)
+    {
+        TestRender(null, width, height, 0, 0);
+        return string.Join("\n",
+            LastDrawnArcs.Select(a => "arc " + a.X + "," + a.Y + "," + a.R).Concat(
+            LastDrawnDots.Select(d => "dot " + d.X + "," + d.Y + "," + d.R)));
+    }
+
+    /// <summary>Draw one arrow: the lines PlaceBoxes worked out, already moved to where the picture is
+    /// scrolled to, with its point at the end of the last part, whichever way that runs: down into a
+    /// building below, or sideways into the stage an upgrade turns into. Where an upright line of another
+    /// arrow crosses a flat part of this one, the flat line breaks into a lone half-circle over it,
+    /// so a crossing reads as a crossing and never as a joint, and no flat line is left running
+    /// through an arc even when two arrows lie along one stretch of it.</summary>
+    private static void Arrow(Graphics g, List<Point> path, List<Point> ownArcs, List<Point> allArcs, Kind kind)
     {
         if (path.Count < 2) return;
-        // Points repeat where an arrow goes straight down through its slots; drawing those would add nothing.
-        var kept = new List<Point>();
-        foreach (var p in path)
-        {
-            var moved = new Point(p.X + dx, p.Y + dy);
-            if (kept.Count == 0 || kept[kept.Count - 1] != moved) kept.Add(moved);
-        }
-        if (kept.Count < 2) return;
+        var points = path.ToArray();
+        if (points.Length < 2) return;
         using var pen = new Pen(EdgeOf(kind), Math.Max(1, S(1)));
-        var points = kept.ToArray();
-        g.DrawLines(pen, points);
+        int r = Math.Max(3, S(4));
+        // A flat part must not run through an arc that stands on it, so the stretches the arcs
+        // occupy are taken away from the line before it is drawn. Those stretches are kept as
+        // left-to-right intervals and the line is laid down in the spaces between them, which
+        // works whichever way the arrow travels: stepping from the far edge of a gap only matches
+        // a path going right, and a path going left drew straight back across the gap, so the arc
+        // ended up sitting on an unbroken line again. The line stops at an arc's own endpoints, so
+        // a crossing reads as one lone half-circle with nothing connecting its two ends; upright
+        // parts go straight through, since it is the line going across that hops.
+        for (int i = 0; i + 1 < points.Length; i++)
+        {
+            var p = points[i];
+            var q = points[i + 1];
+            bool flat = p.Y == q.Y;
+            if (!flat || allArcs.Count == 0)
+            {
+                if (p != q) g.DrawLine(pen, p, q);
+                continue;
+            }
+            int lo = Math.Min(p.X, q.X), hi = Math.Max(p.X, q.X);
+            // An arc is only ever dropped where it is strictly inside a line. A line that ends right on
+            // the crossing - the other arrow turning there, or stopping at the building it points at -
+            // still leaves its last few pixels under the arc, and that reads as a line joining the
+            // arc's two ends. So the test is whether an arc's own width overlaps this stretch at all.
+            var blocked = allArcs
+                .Where(h => h.Y == p.Y && h.X + r > lo && h.X - r < hi)
+                .Select(h => (Start: h.X - r, End: h.X + r))
+                .Distinct()
+                .OrderBy(v => v.Start)
+                .ToList();
+            int at = lo;
+            foreach (var (start, end) in blocked)
+            {
+                if (start > at) g.DrawLine(pen, new Point(at, p.Y), new Point(start, p.Y));
+                if (end > at) at = end;
+            }
+            if (at < hi) g.DrawLine(pen, new Point(at, p.Y), new Point(hi, p.Y));
+            foreach (var arc in ownArcs.Where(h => h.Y == p.Y && lo < h.X && h.X < hi))
+                g.DrawArc(pen, new RectangleF(arc.X - r, p.Y - r, 2f * r, 2f * r), 180f, -180f);
+        }
         var tip = points[points.Length - 1];
         var back = points[points.Length - 2];
         int head = Math.Max(4, S(5));
-        // The triangle has to point the way the line was going, or an arrow that runs sideways into an
-        // upgrade looks like it points down into the row below.
-        Point[] head_points;
+        // The triangle has to point the way the line was going, or an upgrade looks like it points down
+        // into the row below.
+        Point[] headPoints;
         if (back.X == tip.X)
         {
             bool down = tip.Y > back.Y;
             int y = down ? -head : head;
-            head_points = new[]
+            headPoints = new[]
             {
                 tip,
                 new Point(tip.X - head / 2, tip.Y + y),
@@ -653,14 +995,42 @@ public sealed class BuildingGraphView : Panel
         {
             bool right = tip.X > back.X;
             int x = right ? -head : head;
-            head_points = new[]
+            headPoints = new[]
             {
                 tip,
                 new Point(tip.X + x, tip.Y - head / 2),
                 new Point(tip.X + x, tip.Y + head / 2),
             };
         }
-        g.FillPolygon(Brushes.Gray, head_points);
+        g.FillPolygon(Brushes.Gray, headPoints);
+    }
+
+    /// <summary>The places on this arrow's own flat parts where an arc will really be drawn: the
+    /// crossings that survive the rule that arcs nearer to one another than two of them fit are left
+    /// out, because two arcs on top of one another read as a smudge. The picture works these out for
+    /// every arrow first, so any other line lying along the same stretch can break at the same place
+    /// instead of painting a solid line through the arc.</summary>
+    private static List<Point> PlanArcPositions(List<Point> path, List<Point> hops, int r)
+    {
+        var at = new List<Point>();
+        if (path.Count < 2 || hops.Count == 0) return at;
+        for (int i = 0; i + 1 < path.Count; i++)
+        {
+            var p = path[i];
+            var q = path[i + 1];
+            if (p.Y != q.Y) continue;
+            var cuts = hops
+                .Where(h => h.Y == p.Y && Math.Min(p.X, q.X) < h.X && h.X < Math.Max(p.X, q.X))
+                .Select(h => h.X).OrderBy(x => q.X >= p.X ? x : -x).ToList();
+            var taken = new List<int>();
+            foreach (int x in cuts)
+            {
+                if (taken.Any(d => Math.Abs(d - x) < r + r + r / 2)) continue;
+                taken.Add(x);
+                at.Add(new Point(x, p.Y));
+            }
+        }
+        return at;
     }
 
     protected override void OnMouseClick(MouseEventArgs e)
@@ -677,9 +1047,12 @@ public sealed class BuildingGraphView : Panel
     }
 
     /// <summary>Say whether the layout just worked out is the one the picture is meant to show: boxes apart
-    /// from each other, no arrow running through a box, and the whole picture centred in the panel. How many
-    /// turns all the arrows take together is reported too, since few turns is what the routing is for. A
-    /// test reads this instead of looking at the screen. "ok" means none of it was wrong.</summary>
+    /// from each other, no arrow running through a box, and the whole picture centred in the panel. The two
+    /// numbers the drawing is meant to keep low are reported as well: how often the arrows turn, and how
+    /// many places one arrow runs straight across the middle of another. Lying along one another or joining
+    /// at an end is allowed, because the picture means to have both; an arrow that crosses the middle of
+    /// another is what makes the picture hard to follow. A test reads this instead of looking at the screen.
+    /// "ok" means none of it was wrong.</summary>
     public string TestGeometry()
     {
         var faults = new List<string>();
@@ -687,27 +1060,8 @@ public sealed class BuildingGraphView : Panel
         for (int i = 0; i < placed.Count; i++)
             for (int k = i + 1; k < placed.Count; k++)
                 if (placed[i].IntersectsWith(placed[k])) faults.Add("boxes_overlap");
-
-        // Lying on one another is allowed now, so the same height twice is not a fault. What is counted
-        // instead is how often the arrows have to turn: that is the thing the routing is meant to keep low.
-        int turns = 0;
-        foreach (var drawn in ArrowPaths)
-        {
-            var path = new List<Point>();
-            foreach (var p in drawn)
-                if (path.Count == 0 || path[path.Count - 1] != p) path.Add(p);
-            for (int i = 0; i + 1 < path.Count; i++)
-                foreach (var r in placed)
-                    if (ThroughBox(path[i], path[i + 1], r))
-                    {
-                        var bit = Boxes.First(kv => kv.Value == r).Key;
-                        faults.Add("arrow_through_a_box box " + bit + " (" + r.X + "," + r.Y + ") seg "
-                            + path[i].X + "," + path[i].Y + " to " + path[i + 1].X + "," + path[i + 1].Y);
-                        break;
-                    }
-            for (int i = 1; i + 1 < path.Count; i++)
-                if ((path[i - 1].X == path[i].X) != (path[i].X == path[i + 1].X)) turns++;
-        }
+        var measure = MeasurePicture();
+        faults.AddRange(measure.Faults);
 
         // Centring is done for the picture as a whole, so that is what is checked, and a few pixels either
         // way is not worth a complaint: the odd box is a pixel wider than another because of its letters.
@@ -715,11 +1069,113 @@ public sealed class BuildingGraphView : Panel
             if (Math.Abs(placed.Min(r => r.X) - (CanvasWidth - placed.Max(r => r.Right))) > S(8))
                 faults.Add("picture_not_centred");
 
+        var shape = " layout " + string.Join(",", Items.OrderBy(n => n.Level).Select(n => n.Bit + ":" + n.Level))
+            + " edges " + string.Join(",", Edges.Select(e => e.From + ">" + e.To));
         return faults.Count == 0
-            ? "ok boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " turns=" + turns + " width=" + CanvasWidth
-            : string.Join(" ", faults.Distinct()) + " boxes=" + placed.Count;
+            ? "ok boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " turns=" + measure.Turns +
+              " crossings=" + measure.Crossings + " width=" + CanvasWidth + " panel=" + LayoutWidth
+            : string.Join(" ", faults.Distinct()) + " boxes=" + placed.Count + shape;
     }
 
+    /// <summary>The rows as they stand, kept from the picture while it is being weighed. The order inside a
+    /// row is what a swap changes, so this says which row each building is in while the trial is running.</summary>
+    private List<int>? Levels;
+    private SortedDictionary<int, List<int>>? Rows;
+    private Dictionary<int, Node>? NodesByBit;
+
+    /// <summary>Copy every arrow without the points that repeat where a line goes straight on, and move it to
+    /// where the picture is drawn. A repeated point is not a corner, and the picture and the crossings
+    /// between the lines must be weighed on exactly the points that get drawn.</summary>
+    private List<List<Point>> NormalizeArrowPaths(int dx, int dy)
+    {
+        var drawn = new List<List<Point>>();
+        foreach (var path in ArrowPaths)
+        {
+            var kept = new List<Point>();
+            foreach (var p in path)
+            {
+                var moved = new Point(p.X + dx, p.Y + dy);
+                if (kept.Count > 0 && kept[kept.Count - 1] == moved) continue;
+                // A point that lies straight along the line between its two neighbours is not a corner:
+                // the router sometimes leaves one on a run. Left in, it splits that run into parts, and a
+                // line crossing it lands exactly on the split, where neither part spans it strictly, so
+                // the crossing would go unnoticed and no hop drawn. Dropping the point keeps the line as
+                // one part and draws identically, so a real crossing is seen and given its hop.
+                if (kept.Count >= 2)
+                {
+                    var a = kept[kept.Count - 2]; var b = kept[kept.Count - 1];
+                    if ((a.X == b.X && b.X == moved.X) || (a.Y == b.Y && b.Y == moved.Y)) { kept[kept.Count - 1] = moved; continue; }
+                }
+                kept.Add(moved);
+            }
+            drawn.Add(kept);
+        }
+        return drawn;
+    }
+
+    /// <summary>Every straight part of every arrow, with the arrow it belongs to. A part is either upright or
+    /// flat and is stored by where it lies along its own direction and how far it reaches.</summary>
+    private static List<(int Arrow, bool Upright, int Along, int Low, int High)> BuildSegments(List<List<Point>> drawn)
+    {
+        var parts = new List<(int Arrow, bool Upright, int Along, int Low, int High)>();
+        for (int a = 0; a < drawn.Count; a++)
+            for (int i = 0; i + 1 < drawn[a].Count; i++)
+            {
+                Point p = drawn[a][i], q = drawn[a][i + 1];
+                if (p.X == q.X) parts.Add((a, true, p.X, Math.Min(p.Y, q.Y), Math.Max(p.Y, q.Y)));
+                else if (p.Y == q.Y) parts.Add((a, false, p.Y, Math.Min(p.X, q.X), Math.Max(p.X, q.X)));
+            }
+        return parts;
+    }
+
+    /// <summary>Where one arrow runs straight across the middle of another. The point belongs to the arrow
+    /// that is crossed, because it is that line which breaks into a hop over the other. Two of the same
+    /// arrow, or two parts lying along one another, are not a crossing; meeting at an end is a joint.</summary>
+    private static List<(int OnArrow, int X, int Y)> CrossingHops(List<(int Arrow, bool Upright, int Along, int Low, int High)> parts)
+    {
+        var hops = new List<(int OnArrow, int X, int Y)>();
+        for (int i = 0; i < parts.Count; i++)
+            for (int k = 0; k < parts.Count; k++)
+            {
+                if (i == k || parts[i].Arrow == parts[k].Arrow) continue;
+                var up = parts[i];
+                var flat = parts[k];
+                if (!up.Upright || flat.Upright) continue;
+                if (flat.Low < up.Along && up.Along < flat.High && up.Low < flat.Along && flat.Along < up.High)
+                    hops.Add((flat.Arrow, up.Along, flat.Along));
+            }
+        return hops;
+    }
+
+    /// <summary>The points where two different arrows truly meet at one place: a shared start where
+    /// siblings fork from one building, an elbow where one arrow turns and another runs on, or a T
+    /// where one arrow ends on the middle of another. Only an end of an arrow counts on its own
+    /// side, so a line that merely runs through a point is left to the crossings above: meeting at
+    /// an end is a joint, running through the middle is a crossing that hops.</summary>
+    private static List<Point> FindJoints(List<List<Point>> drawn)
+    {
+        var at = new HashSet<Point>();
+        var parts = BuildSegments(drawn);
+        for (int a = 0; a < drawn.Count; a++)
+            for (int i = 0; i < drawn[a].Count; i++)
+            {
+                // the first and last points always are ends; a middle point is one when the line bends
+                bool end = i == 0 || i == drawn[a].Count - 1
+                    || (drawn[a][i - 1].X != drawn[a][i + 1].X && drawn[a][i - 1].Y != drawn[a][i + 1].Y);
+                if (!end) continue;
+                var p = drawn[a][i];
+                foreach (var part in parts)
+                {
+                    if (part.Arrow == a) continue;
+                    if (part.Upright)
+                    {
+                        if (p.X == part.Along && part.Low <= p.Y && p.Y <= part.High) at.Add(p);
+                    }
+                    else if (p.Y == part.Along && part.Low <= p.X && p.X <= part.High) at.Add(p);
+                }
+            }
+        return at.OrderBy(v => v.Y).ThenBy(v => v.X).ToList();
+    }
     /// <summary>Whether a straight line between two points runs through the inside of a box. Touching an edge
     /// does not count: an arrow starts at the bottom of one box and ends at the top of the next.</summary>
     private static bool ThroughBox(Point a, Point b, Rectangle r)

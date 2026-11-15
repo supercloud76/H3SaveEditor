@@ -1,0 +1,12 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- One place to bump the version. The value is stamped into the assembly metadata of all three
+         projects; the About box and the command line version flag both read it back at run time. The SDK
+         appends the git commit after a '+', and the version display keeps only the first 8 characters,
+         so a bug report can name the exact build. Bump this line for each release and add a matching
+         section to CHANGELOG.md. -->
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+
+</Project>

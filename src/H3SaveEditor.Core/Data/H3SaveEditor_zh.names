@@ -1,4 +1,4 @@
-# h3sed data display names: category<TAB>english key<TAB>chinese display
+﻿# h3sed data display names: category<TAB>english key<TAB>chinese display
 # keys are stable model names; unknown keys fall back to English.
 artifact	Horn of the Abyss	深渊号角
 artifact	Spell Scroll: Air Shield	魔法卷轴：大气神盾
@@ -620,7 +620,6 @@ building	Troglodyte Horde	洞穴人群
 building	Infernal Troglodyte Horde	地狱洞穴人群
 building	Mana Vortex	魔力漩涡
 building	Portal of Summoning	召唤之门
-building	Academy of Battle Scholars	战术学院
 building	Battle Scholar Academy	战术学院
 building	Escape Tunnel	遁逸之路
 building	Goblin Horde	大耳怪群
@@ -719,7 +718,6 @@ building	Dragon Cave	龙穴
 building	Upg. Warren	高级暗穴
 building	Upg. Harpy Loft	高级鸟阁
 building	Upg. Pillar of Eyes	高级邪眼之柱
-building	Upg. Stilled Voices	高级静默之堂
 building	Upg. Labyrinth	高级迷宫
 building	Upg. Manticore Lair	高级蝎狮巢
 building	Upg. Dragon Cave	高级龙穴
@@ -871,3 +869,13 @@ building	Pen	围栏
 building	Mana Generator	魔力发生器
 building	Grail (Bulwark)	先祖之灵
 building	Fair	集市
+# game difficulty names (the map info panel); Expert differs from the
+# skill level Expert, so it lives in its own category. Easy/Normal/Hard/Impossible
+# follow the game's own Chinese UI wording, verified against the memory trainer
+# (英雄无敌3系列内存作弊修改器) difficulty option list 容易·普通·较难·极难;
+# the trainer list has no Expert term, 专家 follows the in-game ladder wording.
+difficulty	Easy	容易
+difficulty	Normal	普通
+difficulty	Hard	较难
+difficulty	Expert	专家
+difficulty	Impossible	极难

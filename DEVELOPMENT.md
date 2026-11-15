@@ -1,194 +1,400 @@
-# h3sed-cs 开发说明
+# H3SaveEditor 开发指南
 
-改代码用的文档。功能列表和使用方法看 README.md，需求条目逐条对照和已知坑的完整记录看
-[docs/需求与实现对照.md](docs/需求与实现对照.md)。本文只放实现细节、测试钩子和回归入口。
+本文面向需要修改 `h3sed-cs` 的开发者，记录**不可破坏的存档行为、关键实现、测试入口和发布流程**。它不重复图形界面的逐项操作说明；普通用户请看[README](README.md)和[用户手册](docs/用户手册.md)。
 
-## 城镇建筑页的字段
+已有需求的逐项落实情况及证据索引见[需求与实现对照](docs/需求与实现对照.md)。原文中按日期记录的修复过程、逐像素对比和详细回归输出已移至[开发记录归档](docs/开发记录.md)，便于追溯而不干扰日常开发。
 
-已建标志存在城镇记录里的位掩码，按组分配：通用建筑 0-18，城镇专属建筑 19-28，兵种巢穴
-30-43。位号不是猜的，是拿真实存档逐日建造校准出来的：I:\games\Heroes3\Games\test_town
-的 111 到 125 每天只建一个建筑，逐份对比同一条城镇记录，变化的那一位就是对应建筑。
-推导过程和每条证据写在 [docs/需求与实现对照.md](docs/需求与实现对照.md) 第 5 节。
+> **文档范围：** 本文根据截至 2026-11-12 的开发记录整理，是实现说明，不代表对当前仓库重新运行过测试。记录中涉及 `1.2.0` 的新增字段和未发布修复，应以实际代码和 `CHANGELOG.md` 为最终依据。
 
-界面上能建、能读的范围由 GameData.TownBuildings 提供（Common、Specials、巢穴表）。
-存档里置了位但表里没有的位号也会以编号条目列出来，不会看不见。
+## 1. 架构与基本约束
 
-三个要点：
+| 项目 | 职责 |
+| --- | --- |
+| `src/H3SaveEditor.Core` | 读写存档、游戏数据、导出、翻译层 |
+| `src/H3SaveEditor.Gui` | WinForms 界面、编辑器和 `BuildingGraphView` |
+| `src/H3SaveEditor.Cli` | `info`、`export`、`set`、`dump`、`langs`、`i18n` 等命令 |
+| `src/H3SaveEditor.Core/Data/H3SaveEditor.json` | 游戏实体、建筑和玩家归属等数据 |
+| `src/H3SaveEditor.Core/Data/H3SaveEditor_zh.names` | 游戏名称的中文对照 |
+| `etc/i18n` | 界面文案的 `.pot`、`.po`、`.mo` 文件 |
 
-    Town.Standing 判断「这个位置上有建筑」。被上级替代的档位自己那位已经让出去了，但建筑
-    还在，所以按已建处理；这种格子单独取消会被拒绝，得先拆上级。
-    勾选走 GameData.TownBuildings.MissingPrereqs，把缺的前置一层层补上；取消走 Dependents，
-    把建在它上面的那些一起拆掉。两条路径都汇到 ApplyBuildingToggle，状态栏那句
-    「同时已建造/同时已拆除」就是它给的。
-    树只在城镇能解析建筑字段时启用（BuildingsOff 小于 0 表示这个版本没有可读的建筑数据），
-    禁用时给提示而不是空树。
+开发时遵守以下约束：
 
-## 数据名翻译层
+1. **先保留数据，再谈界面。** 解析和写回需要与 Python 版逐字段对齐。对不认识的存档字段或位，不能因为界面没有对应项就清零。
+2. **区分数据身份和显示名称。** 内部用英文 key / 数值 ID，翻译只作用于显示层，不得直接把中文写成模型键。
+3. **按游戏版本选择规则。** 城镇建筑规则分 Classic 与 HotA；建筑位号以真实存档差分为准，前置依赖以对应版本规则表为准，不能把两者混为一谈。
+4. **写回必须读回验证。** 编辑器显示正确或内存数值正确，不代表磁盘数据正确；保存后要重新解析，与预期改动集合比较。
+5. **布局必须可在小窗口和高 DPI 下使用。** 尤其要测试滚动、文字是否裁剪、建筑图连线是否随滚动同步。
 
-src/H3SaveEditor.Core/Data/H3SaveEditor_zh.names 是 UTF-8 文本，每行「类别 TAB 英文key TAB 中文」，
-行首井号是注释，作为嵌入资源发布。当前 783 行，按类别分布：artifact 227、building 211、
-creature 189、spell 70、skill 30、town 12、slotgroup 10、slot 9、faction 8、machine 6、
-title 4、skilllevel 3。
+## 2. 城镇建筑与依赖关系
 
-模型值永远是英文：存档里的编号、Ids、装备槽、类别比较都用英文 key，翻译只覆盖显示层。
-I18n.T 没命中时回退 DataNames.Display。
+### 2.1 已建位掩码及校准来源
 
-同一个英文 key 可能属于多个类别（Inferno 既是法术「地狱烈火」又是城镇「地狱」，
-Hobgoblin 和 Master Gremlin 都译作大耳怪王）。知道类别的调用点一律走
-I18n.TC(类别, key) 或 DataNames.Display(类别, key)，先查该类别的表再退全局。反查
-（把中文填回模型值）也只按类别反查，取 names 里靠前的那条；全局反查有歧义，例如
-「幸运术」可能是 Luck 也可能是 Fortune。可编辑下拉用索引对齐的英文列表，不靠反查。
+城镇的已建建筑保存在城镇记录的位掩码中。现有位号经过真实存档逐日建造、逐文件差分校准；不是依据建筑名称或表中顺序推测。
 
-译名来源和优先级：用户给定的对照表优先，其次 HotA 1.8.0 中文 PDF 的官方新兵种译名，
-再次是英雄世界（H3Final.chm）里用户手工核对过的译名，最后才是两版现值。完整记录见
-[docs/需求与实现对照.md](docs/需求与实现对照.md) 的 I-07、I-08 两条。
+原始校准样本来自开发机的 `test_town`（111～125，每天只建一个建筑）以及后续 `test_all` 等存档。详细校准步骤和证据见[需求与实现对照](docs/需求与实现对照.md)第 5 节和[开发记录归档](docs/开发记录.md)。
 
-翻译改完跑 work\po_names_audit.py：把 C# 的 .po、Python 的 h3sed.zh.po、names 三方按
-key 对齐，数据名对不上就是缺陷，界面措辞两边不同是允许的（当前 8 条，已在
-[docs/需求与实现对照.md](docs/需求与实现对照.md) 第 11 节列为预期差异）。解析 .po 只能按行读，不能用
-unicode_escape 反转义，那样中文会变乱码。
+| 位号 | 含义 / 备注 |
+| --- | --- |
+| `0–18` | 公共建筑；其中 `17`、`18` 仅在 `common_overrides` 为相应城镇命名时显示；护城河不绘制 |
+| `19` | 一级兵种巢穴的升级建筑 |
+| `20–28` | 城镇专属或特殊建筑的保留区 |
+| `29` | 当前映射中未列为常规建筑位 |
+| `30–36` | 一级到七级巢穴本体 |
+| `37–43` | 二级到七级巢穴的升级；部分 HotA 城镇将这些位用于特殊建筑升级 |
 
-## 自动化测试钩子
+**特别注意 `19` 位。** 一级巢穴升级不在 `30–43` 这一组中。此前多个位号错位问题就源于把所有升级巢穴都塞进后半段。
 
-只在 --selftest / --screenshot 下生效，用于无界面回归：
+读写范围由 `GameData.TownBuildings`（公共建筑、专属建筑和巢穴表）决定。原始位掩码中存在但游戏数据未命名的位，不得丢弃：原文记录指出界面可按位号展示未知项，保存路径则必须保留其原始值，不得因缺少名称而重写或清零。
 
-    H3SaveEditor.exe --selftest SAVEGAME         无窗口建全部界面并读档，退出码 0 即通过
-    H3SaveEditor.exe --screenshot PNG SAVEGAME   把窗口移到屏幕外真实渲染后存图
-    H3SaveEditor.exe --settings-test             打印读到的窗口与列宽配置
+### 2.2 位号、规则书和译名各有来源
 
-    H3SED_TEST_ALL=path         跑一遍覆盖所有编辑区的批量修改并另存
-    H3SED_TEST_SAVE=path        改攻击力 +3、应用、另存
-    H3SED_DRIVE_EDIT            驱动全部编辑器并写盘
-    H3SED_ROW_MENUS             构建技能、军队、装备、背包四个行菜单并执行动作
-    H3SED_BALLISTA_TEST         弩车或大炮下拉与未知值保留
-    H3SED_INV_POOL              背包池数量、组合宝物标注、显示与存储映射往返
-    H3SED_MENU_LABELS           打印四个行菜单的全部标签
-    H3SED_EQUIP_GUARD           组合宝物装备校验四个用例（拒绝、禁用、菜单拒绝、释放）
-    H3SED_TOWN_TREE=N           建第 N 个城镇的建筑树并打印（只接城镇序号）
-    H3SED_TOWN_BUILD / _PREQ / _CLICK / _GRAPH
-                                勾一个建筑写盘、只勾前置、点选节点、取因果图数据，值写成
-                                「城镇序号:建筑位号」，要跑多条就用分号隔开
-    H3SED_TOWN_DUMP=1           打印当前城镇读到的建筑掩码等原始数据
-    H3SED_PLAYERS=1             打印读到的每个玩家的七项资源与它们的偏移
-    H3SED_LIST_STATE=1          打印当前显示哪张列表、各列表行数、右侧面板状态
-    H3SED_PLAYER_EDIT=i:key=v   通过资源页的数值框改第 i 个玩家的一项资源，key 用 gold 这类英文键名
-    H3SED_PLAYER_SAVE=path      走正常保存路径写一份，再读回来打印玩家数、英雄数、城镇数
-    H3SED_EXIT_PROMPT=1         退出保护：有改动时必须拦住关闭并给出提示文本，没有改动时放行
-    H3SED_SHOT_TAB=N  _HERO=N  _TOWN=N  _SORT=N  _FACTION=阵营名  _SIZE=宽x高
-                                指定截图的页签、选中第几个英雄或城镇、按哪列排、只留某阵营、窗口尺寸
-    H3SED_SHOT_LIST=列表,行     切到左边第几张列表（0 英雄 1 城镇 2 阵营）并选中某行，右侧面板跟着切
-    H3SED_SHOT_GRAPH=路径,宽,高,横滚,纵滚
-                                把因果图单独画进一个文件，能看到拖过滚动条之后的效果
-    H3SED_SETTINGS_PATH=path    换配置文件位置
-    H3SED_DIAG_FILE=path        诊断信息按 UTF-8 写文件（控制台代码页会乱码）
+这三部分不能相互替代：
 
-退出保护在无界面下不弹框：ConfirmClose 把提示文本留在 ClosePrompt 里并拒绝关闭，H3SED_EXIT_PROMPT
-正是读这一条，弹框本身只在真实桌面上生效。
+- **位号：** 只依据真实存档的增量差分校准。
+- **建造依赖：** 来自 Classic / HotA 两套建筑规则 JSON；Classic 使用 `*_Classic.json`，HotA 使用 `*_HotA.json`。
+- **中文名称：** 以 `H3SaveEditor_zh.names` 为显示层标准，不依赖校准 CSV 中的历史措辞。
 
-无界面环境里几点要知道：--screenshot 下按钮的 PerformClick 不会触发 Click，控件从未显示，
-测试里直接调方法；ToolStripItem 的 PerformClick 能触发，菜单测试可用；不弹 MessageBox，
-最后一次提示存在字段里供断言；--settings-test 和 --screenshot 在没有交互桌面的环境会卡住。
+程序通过 `TownBuildingTable.UseVersion` 根据存档版本选择对应规则（原记录说明：版本键以 `hota` 开头时选择 HotA，否则使用 Classic）。修改依赖时应先修改规则来源，再执行：
 
-2026-11-04 修正了 --screenshot：以前是 Show() 之后手动跑 20 轮 Application.DoEvents() 再
-DrawToBitmap，在这台机器上 Show() 从不返回（窗口已经创建，UI 线程停在等消息），一次图都出不来。
-现在是 Application.Run(form) 加一个一次性 Timer，到点取图再关窗，走的正是用户实际运行那条路径，
-十几秒内出图并以退出码 0 结束。--settings-test 在没有交互桌面的环境仍会卡住，那一条靠本机启动核对。
-另外 Control.Visible 在窗口隐藏期间读出来恒为 False（它还带上父链的可见性），所以「哪块面板真的在显示」
-要用 H3SED_SHOT_LIST 出的图来看，断言里不要去看 Visible。
+```powershell
+python work\gen_prereqs.py --apply
+```
 
-## 回归
+该脚本重建两套依赖表。**不要直接手改生成数据中的 `prereqs`，也不要为了修复前置依赖去改已校准的位号。**
 
-自动化脚本在开发工作目录的 work\ 下（不在本仓库），入口是 work\reg_all.py，一次跑完
-所有套件，汇总写 work\reg_all.txt：
+这里的 `work/` 是开发工作目录，**不属于仓库内容**；下文提到的工作脚本也是如此。不能假定仓库克隆下来就能直接运行这些脚本。
 
-    verify_final_run.py   驱动全部英雄编辑器加城镇各页与建筑页，写盘后读回比对
-    verify_geom_run.py    建筑因果图的 9 个几何用例
-    batch_verify.py       跟 Python 版逐字段比对一整个目录的存档
-    verify_players.py     阵营页：读 13.GM1 八个玩家资源，改一项写盘再读回，只许那一个数变
-    poempty.py            数 .po 里的空译文
-    po_names_audit.py     po 与 names、Python 版三方译名对照
-    chk_names.py          names 里建筑名是否齐全
+### 2.3 建筑状态和切换逻辑
 
-通过标准：写盘类测试必须重新打开读回比对，只看内存状态不算通过。
+- `Town.Standing`：判断某个建筑档位在逻辑上是否已经存在。被高级建筑替代的低级档位，即使自己的位已让出，也视为已建。
+- `Town.ReplacedBy` / `TownBuildingTable.BuildingChain`：确定升级关系。升级链以建筑名 `X` 与 `Upg. X` 配对，**不依赖相邻位号**。
+- `GameData.TownBuildings.MissingPrereqs`：勾选建筑时递归补齐缺少的前置。
+- `Dependents`：取消建筑时找出依赖它的后续建筑，并连带拆除。
+- `ApplyBuildingToggle`：汇总两类操作，并生成状态栏中的“同时已建造 / 同时已拆除”提示。
 
-最近一次全量结果（2026-11-03，HEAD d9326f4）：编译 0 警告 0 错误；8 组界面回归全部
-rc=0 且 bad=0，其中改建筑的用例确认勾选建筑真的写进了 built 掩码；batch_verify 对
-I:\games\Heroes3\Games 根目录 12 个存档和 test_town 12 个存档逐字段比对全部 OK；
-CLI 的 info、export（csv、html、json、yaml、带 -s）、langs、dump、set 全部 rc=0 且
-没有告警行；set attack=25 之后重新读回，整份存档只有那个英雄的两个攻击力字段变化；
-i18n extract 出来的 pot 与仓库里的一致；zh-cn.po 空译文 0；names 缺的建筑名 0 条。
+低级档位若被上级替代，不允许单独取消；需要先拆除上级。`BuildingsOff < 0` 表示当前存档版本没有可解析的建筑字段，此时禁用整棵建筑树并明确提示，不能显示一个看似可编辑的空树。
 
-最近一次全量结果（2026-11-04，加了阵营页之后）：编译 0 警告 0 错误；五组界面回归
-verify_final 9 例、geom 27 例、chain 4 例、grey 2 例、player-resources 9 例全部 rc=0 且 bad=0；
-batch_verify 对 I:\games\Heroes3\Games 下的存档逐字段比对全部 OK；CLI 的 info、export
-（csv、html、json、yaml、带 -s）、langs、dump、set 全部 rc=0 无告警；set attack=25 后重新读回
-只有那个英雄的两个攻击力字段变化；pot 与仓库一致，空译文 0，names 缺名 0。阵营页九个用例是：
-读 13.GM1 得到八个玩家、玩家 1 的七项与游戏顶栏完全一致、数值都在合理范围、选中一行后列表状态
-正确、通过数值框改黄金再写盘读回只有那一个数变化、写出的文件解压后长度与原文件一致（存档本身是
-gzip，压缩后的字节数本来就会变，只能比解压后的长度）。界面用 H3SED_SHOT_LIST=2,0 出的图核对过。
+**存档现状不等于合法建造路径。** 已建建筑即使不满足当前规则书前置条件，也应按位掩码忠实显示，不要自动“修复”既有存档。早期校准中部分这种差异来自地图初始建筑或游戏允许跳过某些文档前置。
 
-## 玩家资源与玩家颜色
+### 2.4 已知例外与未完成项
 
-玩家资源不在城镇或英雄记录里：每个玩家一条 149 字节的记录，开头是七个连续小端 dword，顺序同游戏
-顶栏（木材、水银、矿石、硫磺、水晶、宝石、黄金）。13.GM1 里第一条在解压后的 0x1F8BDA，往后每条
-间隔 149 字节，字段定位方法见 docs/需求与实现对照.md 的 L-06。玩家记录里没有颜色，也没有玩家名。
+- **Classic 的部分经济建筑**：`Town Hall`、`City Hall`、`Capitol` 在游戏中存在“满足任一条件即可”的情况，而当前规则表中有以多个前置表示的条目。勾选时按规则表自动补齐，可能多建一两项；要改善时应改规则建模，不是改位号。
+- **`Lighthouse` 位号**：截至原记录仍未定位，需要带水域条件的真实城镇存档差分验证。
+- **`Moat`**：按当前要求不在建筑树中显示。
+- **`Shipyard`**：是否可建受地形/水域条件约束；原记录列出绘制范围为 Castle、Necropolis、Fortress、Conflux、Cove，其他版本或规则差异应以实际数据表为准。
+- **未命名的特殊建筑位**：一些城镇开局就会置 `23`、`27` 等位；即使界面没有名称，写回也必须保留原值。
+- **Grail**：`bit26` 是已校准的神迹位。测试要求与规则书和逐日存档两边一致。未建神迹时，升级链逻辑不能提前把 Grail 标为已建。
 
-玩家颜色只由序号决定，查的是数据里的 player_factions 表：0=Red、1=Blue、2=Tan、3=Green、
-4=Orange、5=Purple、6=Teal、7=Pink。英雄记录里的归属字节查的就是这张表，所以英雄列表显示
-「红色 玩家」，阵营页第一列也显示「红色」，两处不会各说一套；颜色名走 I18n.TC(\"faction\", 键)，
-已经有了翻译，不要再自己拼一套序号到颜色的映射。2026-11-04 第一版按「1 红 2 蓝 3 褐 4 紫 5 绿
-6 橙 7 白 8 黑」写死，4 到 8 号全错，改成读表才对。
+## 3. 建筑依赖图 `BuildingGraphView`
 
-i18n update 会把 pot 里已经不存在的条目从 po 里删掉。这次删掉的是两条改过措辞的建筑图文案
-（Building dependencies、箭头说明），它们早就不在源码的 I18n.T 字面量里，但 po 里还留着空 msgstr，
-所以之前 work/poempty.py 一直报 2 条。删掉之后空译文才是真的 0。改文案后要重新 extract + update，
-不要手工往 po 里加减条目。
+### 3.1 图数据与布局不能互相污染
 
-换成按 player_factions 取玩家颜色之后又跑了一遍（2026-11-04，最终二进制）：五组共 51 例全部 rc=0
-且 bad=0，batch_verify、CLI、i18n 各项全部一致，pot 与仓库一致；poempty 报 0 条——update 顺手删掉了
-两条源码里已经不用的建筑图文案，那两条一直在 po 里挂着空 msgstr，所以之前那句「空译文 0」其实并不
-成立，现在才是真的 0。发布包 512 KB、解压 16 个文件，解压后 cli langs 与 GUI --selftest 13.GM1 均
-rc=0，八个玩家资源仍与游戏顶栏一致。
+依赖图由位级依赖生成，显示时可以为节省空间合并同一升级链中的低级 / 高级节点，但**不能让显示合并反过来改变真实依赖**。
 
-英雄、城镇列表按玩家颜色上色用的是 item.ForeColor，不是自绘。这里有个 API 约束要记住：.NET 9 的 WinForms
-ListView 没有 DrawMode 属性，也没有 DrawColumnItem 事件（在现有工程里反射实测过，只有 DrawItem /
-DrawSubItem / DrawColumnHeader），自绘整项的方案编译不过（CS1061）。所以做法是设 ForeColor，并在该项被选中
-且列表有焦点时临时改回 SystemColors.WindowText（MainForm.KeepSelectionReadable），取消选中或焦点离开再恢复，
-否则蓝字压在蓝色选中条上看不清。颜色的唯一来源是数据里的 player_factions 和 player_colors，取色入口只有
-MainForm.OwnerColorKey / MainForm.OwnerTextColor，阵营页第一列与英雄、城镇列表共用同一套，不要在界面里写死 RGB。
+HotA 元素城是典型案例：规则中存在 `Magic Lantern → Garden of Life → Upg. Magic Lantern` 这条链。位级图无环，但若把低级与升级魔法灯笼强行合并为同一显示行，就会产生人为的布局环，导致行数持续增加、连线异常拉长。
 
-列表上色这一轮的全量回归（2026-11-04，最终二进制）：五组共 51 例全部 rc=0 且 bad=0——英雄编辑与城镇两套
-9 例、城镇因果图布局 27 例、依赖链 4 例、不可建置灰 2 例、玩家资源 9 例；poempty、chk_names、batch_verify、
-CLI（info、csv/html/json/yaml 四种导出、按技能过滤导出、langs、dump、set 改一个属性只动 attack 那两处）、
-i18n extract 与仓库里的 pot 一致，全部通过。界面用 H3SED_SHOT_LIST=0,3、1,0、2,0 三张截图核对过颜色与选中行。
-发布包重做（解压 16 个文件），解压后跑 cli langs 与 GUI --selftest，均 rc=0。
+`BuildTownGraph` 应先运行 `PairLoop` 检查成对合并是否会造成行级环；若存在风险，则将两个节点拆行显示。规则数据中的真实依赖边必须保留，不能通过删边掩盖布局问题。
 
-右侧编辑页（军队、装备、属性）外面套一层 AutoScroll 的 Panel，里面的表格按内容定尺寸、不设 Dock。
-这里不要写 Dock=Top：被 Dock 的表格会被拉成面板那么宽，列被压窄、超出部分直接裁掉，外层还永远不会出
-横向滚动条，表现出来就是「显示不完整、不能拖动」。需要靠拉伸排布的页面（概况、城镇概况、阵营资源、建筑页）
-仍然用 Dock=Fill 加百分比列，那些不能被改成按内容定尺寸，否则百分比列会被压成一条缝。验证这类改动用
-H3SED_SHOT_SIZE 配 H3SED_SHOT_TAB 出窄窗口的截图，看滚动条有没有出来。
+### 3.2 排列、连线和交叉标记
 
-## 两个编号坑
+`BuildingGraphView.cs` 中的绘制约束：
 
-    神器、生物、法术共用一套编号（98 既是神器 Boots of Speed，也是生物 Gnoll），按编号
-    反查名字必须各查各的表，不能合进一张表。
-    法术卷轴的编号是 8 字节（法术号左移 32 位再加卷轴类型 0x01）。用 32 位整数读会高位
-    绕回低位，Spell Scroll: Misfortune 会被错认成 Spyglass，现在走 64 位读取
-    （ByteUtil.Bytoi64）。
+1. 按建筑类别归组（如 hall、fort、guild、market、dwelling、special），同一层尽量排在一起。
+2. 超出面板宽度时向下换带，增加画布高度而不是无限增加宽度；尺寸基于 DPI 计算。
+3. 箭头优先采用“向下—层间横移—再向下”的少折线路由。实际相接的 T 型分叉与单纯穿越必须区分。
+4. 交叉但**不相接**的线使用半圆跳线弧；真正相接的分支在连接点绘制黑点。
+5. 横线遇到跳线弧需要在弧两脚之间留缺口。留口应按几何区间处理，不能假定线总是从左向右绘制；线段端点刚好位于交叉处时，也必须让开弧的占用区间。
+6. 规范化折线路径时，应消除多余的共线中间点，否则交叉检测可能把一个交点错误地排除在两段线外。
+7. 滚动偏移必须同时作用于建筑框、箭头、跳线弧和接点；绘制箭头时不能把 `NormalizeArrowPaths` 的偏移写死为 `(0,0)`。
 
-## 发布
+关键方法和术语：`BuildTownGraph`、`GroupOf`、`PairLoop`、`NormalizeArrowPaths`、`PlanArcPositions`、`FindJoints`、`DrawPicture(g, dx, dy)`。
 
-两条发布命令输出到同一个目录，两个程序共用一份 H3SaveEditor.Core.dll，i18n 两边拷的文件同名同内容：
+### 3.3 图形回归应检查什么
 
-    dotnet publish src\H3SaveEditor.Gui\H3SaveEditor.Gui.csproj -c Release -o <目录>
-    dotnet publish src\H3SaveEditor.Cli\H3SaveEditor.Cli.csproj -c Release -o <同一个目录>
-    Copy-Item README.md DEVELOPMENT.md <目录>\
-    Compress-Archive -Path <目录> -DestinationPath H3SaveEditor-1.0-win-x64.zip
+- 所有城镇、Classic 和 HotA 两套依赖图均能收敛，没有布局环或明显超长连线。
+- 无建筑框重叠、箭头穿框、图片偏离画布中心等几何错误。
+- 横向滚动或纵向滚动后，线和框严格同步，尤其是跳线弧与接点。
+- 交叉处只有弧而不压着实线；实际连接处是完整黑点，不是断开的线头。
+- 不同 DPI、默认尺寸、小窗口、较窄因果图面板均可正常显示。
 
-压缩包内保留一层 H3SaveEditor\，解压不会散一地。这是框架依赖版，包约 0.5 MB，运行需要装
-.NET 9 的 Windows 桌面运行时；要免安装版，两条 publish 都加 -r win-x64 --self-contained，
-代价是一百多 MB。打完包把 zip 解压到临时目录，在解压结果里跑 H3SaveEditor.cli.exe langs 和
-H3SaveEditor.exe --selftest 11.GM1，都应为 rc=0。输出是「selftest: ok, N heroes in the save, M listed」：
-N 是存档里的英雄总数，M 是按当前筛选列出来的数量（默认不显示没有主人的英雄，所以 M 会小很多，
-test_town\111.GM1 那种全是无主人英雄的存档 M=0）。判断加载成不成功只看 N 和 rc，别看 M。
+历史上使用过逐像素对比、滚动前后刚体平移校验、交点邻域黑色像素校验等方法。详细样例与结果见[开发记录归档](docs/开发记录.md)。
+
+## 4. 玩家资源与列表颜色
+
+### 4.1 资源字段
+
+玩家资源不保存在城镇或英雄记录中。原记录定位的玩家记录为 **149 字节**，开头连续七个 **小端 32 位整数**，顺序与游戏顶栏一致：
+
+`wood → mercury → ore → sulfur → crystal → gems → gold`
+
+以 `13.GM1` 为已校准样本，第一条记录位于解压后偏移 `0x1F8BDA`，后续玩家记录按 149 字节递进。**该地址只是特定样本的验证锚点，不是所有存档通用的硬编码偏移。** 具体定位逻辑和差分证据见需求文档 `L-06`。
+
+资源修改应通过数值控件进入正常保存路径。测试需要验证：重新打开后目标玩家的目标资源确实变化，而其余资源、英雄数、城镇数等保持一致。gzip 压缩后的文件大小可能不同；需要比较内容长度时应先解压。
+
+### 4.2 玩家颜色统一从游戏数据读取
+
+存档不保存玩家自定义名称；玩家颜色由序号从 `player_factions` 表确定：
+
+| 索引 | 颜色键 | 中文 |
+| --- | --- | --- |
+| `0` | `Red` | 红色 |
+| `1` | `Blue` | 蓝色 |
+| `2` | `Tan` | 棕色 |
+| `3` | `Green` | 绿色 |
+| `4` | `Orange` | 橙色 |
+| `5` | `Purple` | 紫色 |
+| `6` | `Teal` | 青色 |
+| `7` | `Pink` | 粉色 |
+
+名称通过 `I18n.TC("faction", key)` 获取；显示颜色通过 `player_colors` 及 `MainForm.OwnerColorKey` / `MainForm.OwnerTextColor` 统一取得。不得在英雄列表、城镇列表、资源页各自再写一套编号映射或 RGB 常量。
+
+WinForms `ListView` 的文字着色使用 `ListViewItem.ForeColor`，而不是试图设置不存在的 `DrawMode` 或 `DrawColumnItem`。选中行要确保字色仍可读；目前相关逻辑由 `MainForm.KeepSelectionReadable` 处理，焦点变化和取消选择时都需要恢复原来的玩家色。
+
+## 5. 翻译层与数据名称
+
+### 5.1 文件格式和职责
+
+`H3SaveEditor_zh.names` 是 UTF-8 纯文本，一行一个条目：
+
+```text
+类别<TAB>英文键<TAB>中文显示名
+```
+
+以 `#` 开头的行是注释。文件作为内置资源发布，也允许输出目录的 `i18n/H3SaveEditor_zh.names` 或 `H3SED_I18N` 指定目录中的同名文件覆盖。原开发记录统计为 783 行，涉及 artifact、building、creature、spell、skill、town、slotgroup、slot、faction、machine、title、skilllevel 等类别；数量会随版本更新，不应写死为校验常量。
+
+内部模型依旧使用英文 key、ID 和原始编号。翻译只解决显示，不应影响存档枚举比较、装备槽识别或序列化。界面文案由 `.po` / `.mo` 管理；游戏名称只由 `.names` 管理。
+
+### 5.2 同名与重名是正常数据情况
+
+同一个英文键可能在不同类别里含义不同（例如 `Inferno`），不同英文键也可能有同一个中文名（例如 `Hobgoblin` 与 `Master Gremlin`）。因此：
+
+- 已知类别时必须使用 `I18n.TC(kind, key)` 或 `DataNames.Display(kind, key)`，优先在类别作用域中查找。
+- 可编辑下拉列表应使用与英文 key 对齐的索引，不要依赖显示文本反查。
+- 不能维护一个全局的“中文 → 英文”字典；同名会互相覆盖。需要名称搜索时，应遍历当前类别/阵营实际存在的英文键，再比较译文是否包含查询词。
+- `I18n.T` 未命中时按现有逻辑回退至 `DataNames.Display`。
+
+历史核对中有 17 组“同一中文对应多个英文 key”，大多数是合理重名。清理的是**数据表中不存在的死键**，例如 `Academy of Battle Scholars` 与 `Upg. Stilled Voices`；当前真实键分别为 `Battle Scholar Academy` 与 `Upg. Chapel of Stilled Voices`。
+
+### 5.3 翻译更新与审计
+
+修改界面文案后按顺序运行：
+
+```powershell
+H3SaveEditor.cli.exe i18n extract
+H3SaveEditor.cli.exe i18n update
+```
+
+`update` 还会清理模板中已不存在的条目；不要在 `.po` 中长期保留源码不用的旧键。原项目曾因两个已废弃条目而出现“空译文数不为零”的误报。
+
+用 `work/po_names_audit.py` 对齐 C# `.po`、Python 版 `h3sed.zh.po` 和 `.names` 的 key。**数据名称不同是缺陷；普通界面措辞不必逐句与 Python 一样。** 解析 `.po` 要按行处理，不要直接用 Python `unicode_escape` 反转义中文字符串，否则可能造成乱码。
+
+译名校对的历史优先级为：用户给出的对照表、HotA 1.8.0 中文 PDF、经人工核对的英雄世界（`H3Final.chm`）、旧版现值。来源索引见需求文档 `I-07` / `I-08`。
+
+## 6. 解析格式与容易踩的坑
+
+### 6.1 不同实体的编号不能混查
+
+神器、生物、法术可能使用相同的数值编号，例如 `98` 可在不同表里分别代表不同对象。反查名称必须按对应实体类型查询，不能合并成一张全局 ID 表。
+
+法术卷轴编号是 **64 位**：法术号左移 32 位，再加卷轴类型标识 `0x01`。若按 32 位读取，可能把 `Spell Scroll: Misfortune` 误认成 `Spyglass`。对应读取路径使用 `ByteUtil.Bytoi64`。
+
+### 6.2 地图信息与游戏内日期（开发记录中的 1.2.0）
+
+HotA 存档解压后可搜索 10 字节锚点：
+
+```text
+00 08 FF FF FF FF FF 7F 00 02
+```
+
+锚点后六个字节依次是三个**大端无符号 16 位整数**：`day`、`week`、`month`（`week` 是该月第 1～4 周）。仅当锚点恰好匹配一次时才读取；没有命中或多次命中则留空。已知旧格式存档如 `11.GM1`、`13.GM1`、`AUTOSAVE.CGM` 等没有这条记录，日期留空是预期行为。
+
+同一 `LoadMapData` 还处理：
+
+| 字段 | 定位方式 / 说明 |
+| --- | --- |
+| 地图难度 | 地图名及描述后的一个字节，值 `0–4` |
+| 地图边长 | 以**地图名长度字段**为锚点，向前偏移 `-5` 的大端 `u16` |
+| 地图层数 | 同一锚点前 `-1` 字节，非零表示双层 |
+| 可玩阵营 | 同一锚点前 `-6` 字节 |
+| 游戏版本 | 版本字节对，可形成类似 `44.11` 的显示值 |
+| 圣杯计数 | 从已解析对象统计：携带 `The Grail` 的英雄数 + 神迹建筑已建城镇数（`GrailCounts`） |
+
+注意存档里的文本长度是 16 位，不能套用 `.h3m` 文件的 32 位格式。`ByteUtil.Bytoi(byte[], offset)` 会读取从 `offset` 到数组末尾的内容，而**不是固定四字节**；处理整数时应先 `ByteUtil.Slice(..., n)`，单字节字段直接读取 `Raw[i]`。
+
+地图大小、层数等偏移相对于地图名的**长度字段位置**（正则组 `name` 的 `Index`），不是解析完描述后已经前进的游标。
+
+### 6.3 WinForms 布局的两套策略
+
+**可滚动编辑页**（属性、军队、装备）：外层使用 `AutoScroll` 的 `Panel`，内部表格按内容计算尺寸，不要 `Dock=Top`。否则子表格被拉伸，列被压窄，内容被裁剪，水平滚动条也不会出现。
+
+**需要跟随窗口拉伸的页**（概况、城镇概况、玩家资源、建筑图）：保留 `Dock=Fill` 和相应百分比布局。不能全部改成固定内容宽度，否则百分比列可能被挤成一条缝。
+
+顶部地图信息采用 `TableLayoutPanel` 的自适应标签/值列，避免 `Dock=Left AutoSize` 与 `Dock=Fill` 组合把标签列压成零宽。地图条最小高度须算齐表格内容、内部 Padding 和外层 `MapPanel` Padding；推荐至少测试默认窗口与 `640 × 480`。
+
+## 7. 自动化测试入口与回归
+
+### 7.1 GUI 测试启动方式
+
+这些入口主要供开发/自动化使用，不属于普通用户的公开操作界面：
+
+```powershell
+H3SaveEditor.exe --selftest SAVEGAME
+H3SaveEditor.exe --screenshot PNG SAVEGAME
+H3SaveEditor.exe --settings-test
+```
+
+- `--selftest`：创建界面对象并读取存档，不显示主窗口；退出码 `0` 表示通过。
+- `--screenshot`：通过真实 WinForms 消息循环渲染界面，输出 PNG，适合视觉回归。
+- `--settings-test`：打印读取到的窗口及列宽设置。
+
+**交互桌面要求：** `--screenshot` 与 `--settings-test` 在没有交互桌面的环境中可能卡住，不适合直接作为通用 headless CI 用例。原实现在截图时用 `Show()` 后轮询 `DoEvents()`，曾出现阻塞；现行记录改为 `Application.Run(form)` 加一次性 `Timer`，这解决了当时的截图问题，但不等于可以在所有无桌面环境运行。
+
+### 7.2 环境变量测试钩子
+
+下表沿用原代码和开发记录中的名称。部分钩子只在 `--selftest` 或 `--screenshot` 路径有效；组合运行时应先看测试入口的具体实现。
+
+| 变量 / 参数 | 作用 |
+| --- | --- |
+| `H3SED_TEST_ALL=path` | 批量操作所有编辑区并另存 |
+| `H3SED_TEST_SAVE=path` | 攻击力 `+3` 后保存到指定路径 |
+| `H3SED_DRIVE_EDIT` | 驱动所有编辑器并保存 |
+| `H3SED_ROW_MENUS` | 构建技能、军队、装备、背包四类行菜单并执行动作 |
+| `H3SED_BALLISTA_TEST` | 弩车/大炮下拉及未知值保留 |
+| `H3SED_INV_POOL` | 背包池数量、组合宝物标注及索引/存储映射往返 |
+| `H3SED_MENU_LABELS` | 打印四种行菜单的全部标签 |
+| `H3SED_EQUIP_GUARD` | 组合宝物的拒绝、禁用、菜单拒绝、槽位释放等测试 |
+| `H3SED_TOWN_TREE=N` | 打印第 `N` 个城镇的建筑树（按城镇序号） |
+| `H3SED_TOWN_BUILD` / `H3SED_TOWN_PREQ` | 测试建筑勾选写回或仅补齐前置 |
+| `H3SED_TOWN_CLICK` / `H3SED_TOWN_GRAPH` | 模拟选中建筑、读取依赖图数据 |
+| `H3SED_TOWN_DUMP=1` | 打印城镇建筑掩码等原始值 |
+| `H3SED_PLAYERS=1` | 打印玩家资源及字段偏移 |
+| `H3SED_LIST_STATE=1` | 打印当前左侧列表、行数和右侧页状态 |
+| `H3SED_PLAYER_EDIT=i:key=v` | 通过资源编辑控件修改玩家 `i` 的一项资源 |
+| `H3SED_PLAYER_SAVE=path` | 正常写回，再读出玩家/英雄/城镇数 |
+| `H3SED_EXIT_PROMPT=1` | 检查有未保存改动时的退出保护 |
+| `H3SED_SHOT_TAB=N` | 指定截图的右侧页签 |
+| `H3SED_SHOT_HERO=N` / `H3SED_SHOT_TOWN=N` | 指定截图选中的英雄或城镇 |
+| `H3SED_SHOT_SORT=N` / `H3SED_SHOT_FACTION=名称` | 指定排序列或阵营筛选 |
+| `H3SED_SHOT_SIZE=宽x高` | 指定窗口尺寸 |
+| `H3SED_SHOT_LIST=列表,行` | 切换左侧列表（`0` 英雄，`1` 城镇，`2` 阵营）并选中行 |
+| `H3SED_SHOT_GRAPH=路径,宽,高,横滚,纵滚` | 单独输出建筑图及指定滚动位置 |
+| `H3SED_SETTINGS_PATH=path` | 指定 GUI 设置文件 |
+| `H3SED_DIAG_FILE=path` | 将诊断信息写入 UTF-8 文件，避免控制台代码页乱码 |
+| `H3SED_ARC_POS` | 输出建筑图跳线弧及接点坐标，用于像素校验 |
+
+建筑位号相关钩子使用 `城镇序号:建筑位号` 形式，多个值以分号分隔。`H3SED_ARC_POS` 的后期格式为 `宽,高;town:bit;…`；具体以 `Program.cs` 和 `MainForm` 对参数的解析为准。
+
+在无界面测试中，不弹出 `MessageBox`，而是保存最后的提示文本供断言。例如退出保护的 `ConfirmClose` 将提示写到 `ClosePrompt` 并拒绝关闭，真实桌面环境才弹对话框。另需注意：隐藏窗口时 `Control.Visible` 受父控件可见性影响，不能用它判断页面是否真正呈现；请检查截图。普通按钮的 `PerformClick` 在未显示窗口时不保证触发 `Click`，而 `ToolStripItem.PerformClick` 可以，测试应依照不同控件选取调用方式。
+
+### 7.3 回归脚本与要求
+
+开发目录（非仓库）中的 `work/reg_all.py` 是历史批量回归入口，汇总输出到 `work/reg_all.txt`。主要脚本：
+
+| 脚本 | 目的 |
+| --- | --- |
+| `verify_final_run.py` | 驱动英雄与城镇编辑器，保存后重新读回 |
+| `verify_geom_run.py` | 建筑图几何布局回归 |
+| `batch_verify.py` | 对整个存档目录与 Python 原版逐字段比对 |
+| `verify_players.py` | 检查八位玩家资源以及指定资源的写回隔离性 |
+| `poempty.py` | 统计 `.po` 中空译文 |
+| `po_names_audit.py` | Python/C# `.po` 与 `.names` 三方对照 |
+| `chk_names.py` | 检查建筑中文名称是否齐全 |
+| `_dup.py` | 检查位号或名称映射冲突 |
+| `_prchk.py` | 检查依赖环和不存在的位引用 |
+| `_struct.py` | 与两套外部规则书逐城镇对照 |
+| `_chainchk.py` | 验证 `X` / `Upg. X` 升级链 |
+| `_e2e.py` | 按逐日建造 CSV 核对每一步新置位 |
+| `_gc4.py` / `_gc5.py` | Grail 位号和存档建造时点核验 |
+| `_refcmp2.py` | 程序与规则书归一化后的节点和边差异 |
+
+**通过标准：**
+
+1. GUI/CLI 编译通过，无新增警告。
+2. 所有写盘用例必须重新打开存档，并核对预期字段变化；不得只检查内存。
+3. 与 Python 原版的完整存档导出比对无新增不一致。
+4. 建筑位号、依赖链、规则书一致性及图形几何测试无新增失败。
+5. `.pot` 与源码一致，`.po` 没有无效遗留条目，游戏名称缺失数不增加。
+6. 对布局修改，至少比较默认窗口和小窗口；对图形修改，需复验滚动、交叉弧及接点。
+7. 在最终发布包的**解压目录**中再执行一次 CLI 和 GUI 的冒烟测试，避免仅在开发输出目录通过。
+
+### 7.4 历史基准（不要当成当前测试报告）
+
+2026-11-04 的完整记录包含：五组界面测试共 **51 例**，均 `rc=0`、`bad=0`；Python/C# 批量存档逐字段比对通过；CLI 的 `info`、`export`、`langs`、`dump`、`set` 通过；翻译模板与仓库一致、空译文为零。针对资源的测试确认：改动一位玩家的黄金，读回后仅目标数值变化。
+
+2026-11-10 至 11 日另有建筑位号与依赖测试：逐日 CSV 校准 `OK=385, FAIL=0`；规则书与位表核验全绿。规则书归一化比较存在 `miss=8, extra=6` 的**已解释差异**，不可简单以“必须全为零”作为断言。图形渲染曾做 13 城、数百交叉弧/连接点的逐像素校验。有关基准的具体脚本、样本和数字请查归档。
+
+## 8. 构建与发布
+
+### 8.1 SDK 与本地构建
+
+仓库根目录 `global.json` 固定 SDK **9.0.103**，并禁用 `rollForward`。常规构建命令：
+
+```powershell
+dotnet build H3SaveEditor.sln
+```
+
+`H3SaveEditor.slnx` 需要 9.0.200 以上 SDK，不能在固定版本下直接使用。如遇特定 CI/沙箱环境下解决方案级 restore 无法正常完成，可分别构建 GUI 和 CLI 的 `.csproj`；原记录说明该问题曾在其测试沙箱复现，但不应视为所有 Windows 环境的普遍限制。
+
+### 8.2 两个程序发布到同一目录
+
+```powershell
+$dist = "dist\H3SaveEditor"
+
+dotnet publish src\H3SaveEditor.Gui\H3SaveEditor.Gui.csproj -c Release -o $dist
+dotnet publish src\H3SaveEditor.Cli\H3SaveEditor.Cli.csproj -c Release -o $dist
+Copy-Item README.md, DEVELOPMENT.md, CHANGELOG.md $dist
+Compress-Archive -Path $dist -DestinationPath "H3SaveEditor-win-x64.zip" -Force
+```
+
+GUI 与 CLI 共用一份 `H3SaveEditor.Core.dll`。两次构建产生的 `i18n` 文件应保持同名同内容，发布后检查实际目录结构。压缩包应保留 `H3SaveEditor/` 这一层，以免用户解压后文件散落在目标目录。
+
+上面是**依赖运行时的发布**，目标 Windows 需要 .NET 9 Windows Desktop Runtime。若需不另外安装运行时的 `win-x64` 版本，两条 `dotnet publish` 都添加：
+
+```powershell
+-r win-x64 --self-contained
+```
+
+独立部署包会明显增大；历史记录中框架依赖版约 0.5 MB，独立版约百余 MB，仅供量级参考，不是固定发行体积。
+
+**打包后冒烟测试：**
+
+```powershell
+.\H3SaveEditor.cli.exe langs
+.\H3SaveEditor.exe --selftest "D:\path\to\sample.GM1"
+```
+
+`--selftest` 的输出中，`N heroes in the save` 是实际解析到的英雄总数，`M listed` 是当前筛选后的显示数量。中立英雄默认被隐藏，所以 `M` 可以远小于 `N`，甚至为 `0`；判断加载成功应以退出码和 `N` 为主。
+
+### 8.3 版本管理
+
+三个工程的版本号在根目录 `Directory.Build.props` 中维护。GUI「关于」和 CLI `--version` 读取程序集 `AssemblyInformationalVersionAttribute`，可带简短提交标识，方便识别报错所用构建。
+
+发版时：
+
+1. 更新 `Directory.Build.props` 中的版本号。
+2. 在 `CHANGELOG.md` 顶部添加本次变化。
+3. 构建并跑对应回归。
+4. 打包、解压、执行冒烟测试。
+
+XML 注释中不能包含连续的两个连字符，例如在注释里直接写 `--version` 会导致 XML 解析错误；相关说明应改用不含双连字符的文字。
+
+## 9. 修改前后的检查清单
+
+修改 **存档解析或写回** 前，确认字段宽度、大小端、偏移锚点和未知字节保留规则；修改后以完整存档差分验证，只允许目标字段变化。
+
+修改 **城镇建筑** 前，先分清位号、依赖规则、升级链和中文名称分别归哪份数据管理；之后运行位号/规则校验并测试读回。
+
+修改 **翻译** 时，界面文案走 `.po`，游戏名走 `.names`；检查类别重名和死键，必要时更新模板。
+
+修改 **WinForms 布局** 时，分别检查内容型滚动页和拉伸型页面，不要将 `Dock` 策略混用；核对小窗口、高 DPI、滚动后的绘制。
+
+修改 **发布配置** 时，核实两个 EXE、共享 DLL、i18n、版本号和运行时依赖，并在解压目录执行冒烟测试。
+
+## 10. 参考与记录
+
+- [用户手册](docs/用户手册.md)：具体 GUI 操作、筛选、保存和 CLI 参数。
+- [需求与实现对照](docs/需求与实现对照.md)：逐项需求、校准证据及有意保留的差异。
+- [开发记录归档](docs/开发记录.md)：按日期的排错经过、试错方案、详细脚本输出和样本路径。
+- `CHANGELOG.md`：面向用户的版本变化，不应与按天排错日记混用。
+
+开发记录中提到的本机盘符路径、外部规则书、私有测试存档和 `work/` 脚本只用于解释验证来源。将项目迁移到另一台机器时，需要自行准备相同性质的样本和测试材料，不能直接依赖原开发者的绝对路径。
