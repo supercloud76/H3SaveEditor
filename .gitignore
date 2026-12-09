@@ -1,3 +1,6 @@
 bin/
 obj/
 *.user
+work/
+build-msagl/
+/H3SaveEditor-*.zip
