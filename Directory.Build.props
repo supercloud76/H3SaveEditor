@@ -6,7 +6,7 @@
          appends the git commit after a '+', and the version display keeps only the first 8 characters,
          so a bug report can name the exact build. Bump this line for each release and add a matching
          section to CHANGELOG.md. -->
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
   </PropertyGroup>
 
 </Project>

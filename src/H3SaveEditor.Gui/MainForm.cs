@@ -2332,7 +2332,21 @@ public class MainForm : Form
     private static void ShowTransientMenu(ContextMenuStrip? menu, Button anchor)
     {
         if (menu == null) return;
-        menu.Closed += (_, _) => menu.Dispose();
+        Control owner = anchor.FindForm() ?? (Control)anchor;
+        menu.Closed += (_, _) =>
+        {
+            // WinForms still uses the menu after Closed returns from an item click.
+            // Dispose it on the next UI message instead of during OnItemClicked.
+            if (!owner.IsHandleCreated || owner.IsDisposed) return;
+            try
+            {
+                owner.BeginInvoke((MethodInvoker)(() => menu.Dispose()));
+            }
+            catch (InvalidOperationException)
+            {
+                // The owner can be disposed while the menu is closing.
+            }
+        };
         menu.Show(anchor, new Point(0, anchor.Height));
     }
 
