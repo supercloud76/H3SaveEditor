@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Msagl" Version="1.1.6" />
     <ProjectReference Include="..\H3SaveEditor.Core\H3SaveEditor.Core.csproj" />
   </ItemGroup>
 

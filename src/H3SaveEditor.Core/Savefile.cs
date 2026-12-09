@@ -41,12 +41,25 @@ public sealed class Savefile
             throw new InvalidDataException(I18n.T("Not a gzip file"));
         int pos = 10;
         byte flags = data[3];
-        if ((flags & 4) != 0) { int xlen = data[pos] | (data[pos + 1] << 8); pos += 2 + xlen; }
-        if ((flags & 8) != 0) while (pos < data.Length && data[pos++] != 0) { }
-        if ((flags & 16) != 0) while (pos < data.Length && data[pos++] != 0) { }
+        if ((flags & 4) != 0)
+        {
+            if (pos + 2 > data.Length) throw new InvalidDataException(I18n.T("Invalid gzip header"));
+            int xlen = data[pos] | (data[pos + 1] << 8);
+            pos += 2;
+            if (xlen > data.Length - pos) throw new InvalidDataException(I18n.T("Invalid gzip header"));
+            pos += xlen;
+        }
+        foreach (byte flag in new byte[] { 8, 16 })
+            if ((flags & flag) != 0)
+            {
+                while (pos < data.Length && data[pos] != 0) pos++;
+                if (pos == data.Length) throw new InvalidDataException(I18n.T("Invalid gzip header"));
+                pos++;
+            }
         if ((flags & 2) != 0) pos += 2;
+        if (pos > data.Length - 8) throw new InvalidDataException(I18n.T("Invalid gzip header"));
         using var ms = new MemoryStream();
-        var inner = new MemoryStream(data, pos, data.Length - pos, writable: false);
+        using var inner = new MemoryStream(data, pos, data.Length - pos, writable: false);
         using (var ds = new DeflateStream(inner, CompressionMode.Decompress, leaveOpen: true))
         {
             var buf = new byte[1 << 16];

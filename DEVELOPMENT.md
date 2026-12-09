@@ -70,6 +70,7 @@ python work\gen_prereqs.py --apply
 - `Town.ReplacedBy` / `TownBuildingTable.BuildingChain`：确定升级关系。升级链以建筑名 `X` 与 `Upg. X` 配对，**不依赖相邻位号**。
 - `GameData.TownBuildings.MissingPrereqs`：勾选建筑时递归补齐缺少的前置。
 - `Dependents`：取消建筑时找出依赖它的后续建筑，并连带拆除。
+- 勾选“仅更改所选建筑及其升级槽位”时，建造只补同槽位较低阶段，拆除保留其他依赖建筑；界面选择保存在 `gui.settings`。
 - `ApplyBuildingToggle`：汇总两类操作，并生成状态栏中的“同时已建造 / 同时已拆除”提示。
 
 低级档位若被上级替代，不允许单独取消；需要先拆除上级。`BuildingsOff < 0` 表示当前存档版本没有可解析的建筑字段，此时禁用整棵建筑树并明确提示，不能显示一个看似可编辑的空树。
@@ -102,19 +103,19 @@ HotA 元素城是典型案例：规则中存在 `Magic Lantern → Garden of Lif
 1. 按建筑类别归组（如 hall、fort、guild、market、dwelling、special），同一层尽量排在一起。
 2. 超出面板宽度时向下换带，增加画布高度而不是无限增加宽度；尺寸基于 DPI 计算。
 3. 箭头优先采用“向下—层间横移—再向下”的少折线路由。实际相接的 T 型分叉与单纯穿越必须区分。
-4. 交叉但**不相接**的线使用半圆跳线弧；真正相接的分支在连接点绘制黑点。
+4. 交叉但**不相接**的线使用半圆跳线弧；真正相接的分支不加额外标记（曾用黑点标记接点，2026-12-08 按用户要求移除）。
 5. 横线遇到跳线弧需要在弧两脚之间留缺口。留口应按几何区间处理，不能假定线总是从左向右绘制；线段端点刚好位于交叉处时，也必须让开弧的占用区间。
 6. 规范化折线路径时，应消除多余的共线中间点，否则交叉检测可能把一个交点错误地排除在两段线外。
 7. 滚动偏移必须同时作用于建筑框、箭头、跳线弧和接点；绘制箭头时不能把 `NormalizeArrowPaths` 的偏移写死为 `(0,0)`。
 
-关键方法和术语：`BuildTownGraph`、`GroupOf`、`PairLoop`、`NormalizeArrowPaths`、`PlanArcPositions`、`FindJoints`、`DrawPicture(g, dx, dy)`。
+关键方法和术语：`BuildTownGraph`、`GroupOf`、`PairLoop`、`NormalizeArrowPaths`、`PlanArcPositions`、`DrawPicture(g, dx, dy)`。
 
 ### 3.3 图形回归应检查什么
 
 - 所有城镇、Classic 和 HotA 两套依赖图均能收敛，没有布局环或明显超长连线。
 - 无建筑框重叠、箭头穿框、图片偏离画布中心等几何错误。
 - 横向滚动或纵向滚动后，线和框严格同步，尤其是跳线弧与接点。
-- 交叉处只有弧而不压着实线；实际连接处是完整黑点，不是断开的线头。
+- 交叉处只有弧而不压着实线；实际连接处的线自然相接，不再有接点标记。
 - 不同 DPI、默认尺寸、小窗口、较窄因果图面板均可正常显示。
 
 历史上使用过逐像素对比、滚动前后刚体平移校验、交点邻域黑色像素校验等方法。详细样例与结果见[开发记录归档](docs/开发记录.md)。
@@ -280,7 +281,7 @@ H3SaveEditor.exe --settings-test
 | `H3SED_SHOT_GRAPH=路径,宽,高,横滚,纵滚` | 单独输出建筑图及指定滚动位置 |
 | `H3SED_SETTINGS_PATH=path` | 指定 GUI 设置文件 |
 | `H3SED_DIAG_FILE=path` | 将诊断信息写入 UTF-8 文件，避免控制台代码页乱码 |
-| `H3SED_ARC_POS` | 输出建筑图跳线弧及接点坐标，用于像素校验 |
+| `H3SED_ARC_POS` | 输出建筑图跳线弧坐标，用于像素校验 |
 
 建筑位号相关钩子使用 `城镇序号:建筑位号` 形式，多个值以分号分隔。`H3SED_ARC_POS` 的后期格式为 `宽,高;town:bit;…`；具体以 `Program.cs` 和 `MainForm` 对参数的解析为准。
 

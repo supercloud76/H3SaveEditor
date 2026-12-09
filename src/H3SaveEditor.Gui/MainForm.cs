@@ -133,6 +133,7 @@ public class MainForm : Form
     // and the checkbox inside it is what stands in the save. The bit last clicked is remembered by number,
     // because building or demolishing something redraws the picture from the save and that would lose it.
     private readonly Label BuildingNote = new() { AutoSize = true };
+    private readonly CheckBox BuildingChainOnly = new() { AutoSize = true };
     private readonly BuildingGraphView BuildingGraph = new();
     private int BuildingGraphBit = -1;
     private Town? BuildingGraphTown;
@@ -368,7 +369,7 @@ public class MainForm : Form
         Controls.Add(Toolbar);
 
         SetEmptyState(true);
-        GeoSaveTimer.Tick += (_, _) => { GeoSaveTimer.Stop(); SaveWindowGeometry("timer"); };
+        GeoSaveTimer.Tick += (_, _) => { GeoSaveTimer.Stop(); SaveWindowGeometry(); };
         LocationChanged += (_, _) => RestartGeoSave();
         SizeChanged += (_, _) => RestartGeoSave();
 
@@ -381,6 +382,18 @@ public class MainForm : Form
         if (keyData == (Keys.Control | Keys.O)) { DoOpen(); return true; }
         if (keyData == (Keys.Control | Keys.S)) { DoSave(); return true; }
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            GeoSaveTimer.Stop();
+            GeoSaveTimer.Dispose();
+            Tips.Dispose();
+            FactionDrop.Dispose();
+        }
+        base.Dispose(disposing);
     }
 
     /// <summary>
@@ -463,7 +476,7 @@ public class MainForm : Form
                 e.Cancel = true;
                 return;
             }
-            SaveWindowGeometry("close");
+            SaveWindowGeometry();
         }
         base.OnFormClosing(e);
     }
@@ -691,6 +704,7 @@ public class MainForm : Form
                 else if (key == "heroW") ApplySavedWidths(HeroList, val);
                 else if (key == "townW") ApplySavedWidths(TownList, val);
                 else if (key == "splitX" && int.TryParse(val, out var sx) && sx >= 0) pendingSplitX = sx;
+                else if (key == "buildChainOnly") BuildingChainOnly.Checked = val == "1";
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -705,7 +719,7 @@ public class MainForm : Form
         GeoSaveTimer.Start();
     }
 
-    private void SaveWindowGeometry(string why = "close")
+    private void SaveWindowGeometry()
     {
         try
         {
@@ -722,7 +736,7 @@ public class MainForm : Form
                 (b.X >= 0 && b.Y >= 0 ? $"pos={b.X},{b.Y}\n" : "") +
                 $"state={WindowState}\nheroW={heroW}\ntownW={townW}\n" +
                 (sx >= 0 ? $"splitX={sx}\n" : "") +
-                $"debug={DateTime.Now:HH:mm:ss} why={why} state={WindowState} desktop={DesktopBounds} restore={RestoreBounds}\n");
+                $"buildChainOnly={(BuildingChainOnly.Checked ? 1 : 0)}\n");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -1009,8 +1023,9 @@ public class MainForm : Form
         TownTabs.TabPages.Add(gar);
 
         var bld = new TabPage(I18n.T("Buildings")) { Padding = new Padding(S(10)) };
-        var bldGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        var bldGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
         bldGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bldGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -1030,11 +1045,17 @@ public class MainForm : Form
             Margin = new Padding(S(2), S(0), S(2), S(4))
         };
         bldGrid.Controls.Add(bldLegend, 0, 2);
+        BuildingChainOnly.Text = I18n.T("Change only the selected building and its upgrade slot; leave other buildings unchanged");
+        BuildingChainOnly.Margin = new Padding(S(2), S(0), S(2), S(4));
+        BuildingChainOnly.CheckedChanged += (_, _) => BuildingNote.Text = BuildingChainOnly.Checked
+            ? I18n.T("Building adds only lower stages in the same slot. Demolishing keeps other dependent buildings unchanged.")
+            : BuildingNoteText;
+        bldGrid.Controls.Add(BuildingChainOnly, 0, 3);
         // The whole town's build order in one picture, the way the rule books print it. Clicking a box is the
         // edit itself, so there is nothing to select first and no second panel to keep in step with it.
         BuildingGraph.Dock = DockStyle.Fill;
         BuildingGraph.NodeClicked += OnBuildingBoxClicked;
-        bldGrid.Controls.Add(BuildingGraph, 0, 3);
+        bldGrid.Controls.Add(BuildingGraph, 0, 4);
         bld.Controls.Add(bldGrid);
         TownTabs.TabPages.Add(bld);
     }
@@ -1063,7 +1084,11 @@ public class MainForm : Form
         {
             // The game refuses to build a Capitol under no Castle or a Silo under no Marketplace, so
             // the missing premises are built first, each after its own premises.
-            foreach (var p in tb.MissingPrereqs(race, CurrentTown.Buildings, bit))
+            var premises = BuildingChainOnly.Checked
+                ? tb.BuildingChain(race, bit).TakeWhile(stage => stage != bit)
+                    .Where(stage => !Town.Standing(CurrentTown.Buildings, stage, race))
+                : tb.MissingPrereqs(race, CurrentTown.Buildings, bit);
+            foreach (var p in premises)
             {
                 CurrentTown.SetBuilding(p, true);
                 note.Add(BuildingBitName(race, p));
@@ -1084,7 +1109,9 @@ public class MainForm : Form
                     BuildingBitName(race, bit), BuildingBitName(race, Town.ReplacedBy(CurrentTown.Buildings, bit, race)));
                 return;
             }
-            foreach (var d in tb.Dependents(race, CurrentTown.Buildings, bit))
+            foreach (var d in BuildingChainOnly.Checked
+                ? Enumerable.Empty<int>()
+                : tb.Dependents(race, CurrentTown.Buildings, bit))
             {
                 // Forced by a missing prerequisite: no step back to the stage below.
                 CurrentTown.SetBuilding(d, false, stepDown: false);
@@ -1113,8 +1140,11 @@ public class MainForm : Form
         }
         bool editable = town != null && town.BuildingsOff >= 0;
         BuildingGraph.Enabled = editable;
+        BuildingChainOnly.Enabled = editable;
         BuildingNote.Text = editable
-            ? BuildingNoteText
+            ? BuildingChainOnly.Checked
+                ? I18n.T("Building adds only lower stages in the same slot. Demolishing keeps other dependent buildings unchanged.")
+                : BuildingNoteText
             : I18n.T("This game version does not store town buildings in a readable form.");
         ShowBuildingGraph();
     }
@@ -1191,8 +1221,15 @@ public class MainForm : Form
     private static string BuildingBitName(int race, int bit)
     {
         string? en = BuildingEnglishName(race, bit);
-        return en is { Length: > 0 } ? DataNames.Display("building", en) : I18n.TF("Building {0}", bit);
+        if (en is not { Length: > 0 }) return I18n.TF("Building {0}", bit);
+        // H3SED_GRAPH_EN=1 keeps the English label so a test picture measures exactly like the
+        // standalone reference program, which draws the Mermaid names as written.
+        if (GraphEnglishLabels) return en;
+        return DataNames.Display("building", en);
     }
+
+    // Set once from H3SED_GRAPH_EN; only affects the building picture labels in test shots.
+    static readonly bool GraphEnglishLabels = Environment.GetEnvironmentVariable("H3SED_GRAPH_EN") != null;
 
     /// <summary>Draw every building the current town can have: each one a box with a checkbox in it, and an
     /// arrow only from the buildings that have to exist first. This is what the buildings tab shows, and it
@@ -1210,8 +1247,90 @@ public class MainForm : Form
         int race = CurrentTown.Profile.Type ?? -1;
         var (standard, special, dwell) = BuildingBitsOf(CurrentTown);
         var bits = standard.Concat(special).Concat(dwell).Distinct().ToList();
-        (GraphItems, GraphEdges) = BuildTownGraph(race, CurrentTown.Buildings, bits, BuildingGraphBit);
+        // The rule-book Mermaid stored in the program is the first choice for the picture: it carries the
+        // exact tree the official chart draws. When it covers this town and version - and every name in it
+        // resolves to a save-file bit - its arrows are used as they are written; otherwise the program falls
+        // back to the prerequisite table it has always used.
+        var mm = TryMermaidGraph(race, CurrentTown.Buildings, bits, BuildingGraphBit);
+        (GraphItems, GraphEdges) = mm ?? BuildTownGraph(race, CurrentTown.Buildings, bits, BuildingGraphBit);
         BuildingGraph.ShowModel(GraphItems, GraphEdges, "");
+    }
+
+    /// <summary>The rule-book Mermaid picture for the current town, or null to use the table engine. The
+    /// classic book is used for every pre-HotA save and the HotA one for hotA/* saves, matching how the
+    /// prerequisite tables pick their version. A box only appears when the town offers that building, so a
+    /// node the town cannot have simply drops out together with its arrows.</summary>
+    // H3SED_GRAPH_ALL=1 makes every box appear, whether or not the town offers it. Used only to draw the
+    // whole rule-book picture next to the standalone reference renderer for comparison.
+    static readonly bool GraphAll = Environment.GetEnvironmentVariable("H3SED_GRAPH_ALL") != null;
+
+    private (List<BuildingGraphView.Node>, List<(int From, int To)>)? TryMermaidGraph(int race, long mask, List<int> bits, int pick)
+    {
+        string version = Sf?.VersionKey ?? "";
+        bool classic = version.Length > 0 && !version.StartsWith("hota", StringComparison.Ordinal);
+        if (!TownBuildingMermaid.Graphs.TryGetValue(race + "," + classic, out var text)) return null;
+        var parsed = TownBuildingMermaidParser.Parse(text, race);
+        if (parsed == null) return null;
+        var inside = GraphAll ? new HashSet<int>(parsed.Bits) : new HashSet<int>(bits);
+        var tb = GameData.TownBuildings;
+        // The rule book names a towns grail building something the tables do not carry (Colossus, Spirit
+        // Guardian). In all-boxes mode it is added under the bit the tables use for that town.
+        if (GraphAll)
+        {
+            int gb = tb.GrailBit(race);
+            if (gb >= 0) foreach (var b in parsed.Bits)
+                if (!inside.Contains(b) && tb.EnglishName(race, b) is null && !inside.Contains(gb)) inside.Add(gb);
+        }
+        // Row depth: one deeper than the deepest premise, so every arrow points down and a chain such as
+        // the mage guilds drops straight below itself - the same rule the table engine uses.
+        var premises = parsed.Bits.ToDictionary(b => b, _ => new List<int>());
+        foreach (var (from, to) in parsed.Edges)
+            if (premises.TryGetValue(to, out var list) && inside.Contains(from)) list.Add(from);
+        var level = parsed.Bits.ToDictionary(b => b, _ => 0);
+        for (int round = 0; round <= parsed.Bits.Count; round++)
+        {
+            bool moved = false;
+            foreach (var (bit, pres) in premises)
+            {
+                int want = 0;
+                foreach (var p in pres)
+                    if (level.TryGetValue(p, out var deep)) want = Math.Max(want, deep + 1);
+                if (want > level[bit]) { level[bit] = want; moved = true; }
+            }
+            if (!moved) break;
+        }
+        var nodes = new List<BuildingGraphView.Node>();
+        for (int i = 0; i < parsed.Bits.Count; i++)
+        {
+            int bit = parsed.Bits[i];
+            if (!inside.Contains(bit)) continue;
+            string en = tb.EnglishName(race, bit) ?? "";
+            var kind = bit == 26 || bit == tb.GrailBit(race) || en.StartsWith("Grail", StringComparison.OrdinalIgnoreCase)
+                ? BuildingGraphView.Kind.Root : MermaidKindOf(race, bit);
+            string? fill = i < parsed.Fills.Count && parsed.Fills[i].Length > 0 ? parsed.Fills[i] : null;
+            string cls = i < parsed.Classes.Count ? parsed.Classes[i] : "";
+            nodes.Add(new BuildingGraphView.Node(bit, level[bit], BuildingBitName(race, bit),
+                Town.Standing(mask, bit, race), bit == pick, kind, fill, cls));
+        }
+        var edges = parsed.Edges.Where(e => inside.Contains(e.From) && inside.Contains(e.To)).Distinct().ToList();
+        if (nodes.Count < 2 || edges.Count == 0) return null;   // GraphAll keeps every box the rule book lists.
+        nodes.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : a.Bit.CompareTo(b.Bit));
+        return (nodes, edges);
+    }
+
+    /// <summary>Rule-book colour group for a bit, read from the same English name the table engine uses.</summary>
+    private static BuildingGraphView.Kind MermaidKindOf(int race, int bit)
+    {
+        string en = GameData.TownBuildings.EnglishName(race, bit) ?? "";
+        if (bit >= 0 && bit <= 4) return BuildingGraphView.Kind.Guild;
+        if (bit == 5 || bit == 11 || bit == 12 || bit == 13) return BuildingGraphView.Kind.Hall;
+        if (bit >= 7 && bit <= 9) return BuildingGraphView.Kind.Defence;
+        if (bit == 10) return BuildingGraphView.Kind.Root;
+        if (bit == 14 || bit == 15) return BuildingGraphView.Kind.Market;
+        if (bit == 6 || (bit >= 16 && bit <= 18)) return BuildingGraphView.Kind.Craft;
+        if (bit >= 30 && bit <= 43) return BuildingGraphView.Kind.Dwelling;
+        _ = en;
+        return BuildingGraphView.Kind.Special;
     }
 
     /// <summary>One town's whole building tree as boxes and arrows.
@@ -2210,7 +2329,14 @@ public class MainForm : Form
     }
 
     // Row options menu, mirroring h3sed skills.py make_item_menu: change skill, swap slots.
-    private void OpenSkillMenu(Button anchor, int row) { BuildSkillMenu(row)?.Show(anchor, new Point(0, anchor.Height)); }
+    private static void ShowTransientMenu(ContextMenuStrip? menu, Button anchor)
+    {
+        if (menu == null) return;
+        menu.Closed += (_, _) => menu.Dispose();
+        menu.Show(anchor, new Point(0, anchor.Height));
+    }
+
+    private void OpenSkillMenu(Button anchor, int row) => ShowTransientMenu(BuildSkillMenu(row), anchor);
 
     private ContextMenuStrip? BuildSkillMenu(int row)
     {
@@ -2359,7 +2485,7 @@ public class MainForm : Form
     }
 
     // Row options menu, mirroring h3sed equipment.py make_item_menu.
-    private void OpenEquipMenu(Button anchor, string location) { BuildEquipMenu(location)?.Show(anchor, new Point(0, anchor.Height)); }
+    private void OpenEquipMenu(Button anchor, string location) => ShowTransientMenu(BuildEquipMenu(location), anchor);
 
     private ContextMenuStrip? BuildEquipMenu(string location)
     {
@@ -2445,7 +2571,7 @@ public class MainForm : Form
     }
 
     // Row options menu, mirroring h3sed inventory.py make_item_menu.
-    private void OpenInvMenu(Button anchor, int row) { BuildInvMenu(row)?.Show(anchor, new Point(0, anchor.Height)); }
+    private void OpenInvMenu(Button anchor, int row) => ShowTransientMenu(BuildInvMenu(row), anchor);
 
     private ContextMenuStrip? BuildInvMenu(int row)
     {
@@ -2963,6 +3089,9 @@ public class MainForm : Form
 
     public int[] TestHeroWidths() => HeroList.Columns.Cast<ColumnHeader>().Select(c => c.Width).ToArray();
     public int TestSplitX() { try { return MainSplit?.SplitterDistance ?? -1; } catch (InvalidOperationException) { return -1; } }
+
+    public bool TestBuildingChainOnlyChecked() => BuildingChainOnly.Checked;
+    public void TestSetBuildingChainOnly(bool value) => BuildingChainOnly.Checked = value;
     public string TestDesc() => MapDesc.Text.Replace("\r\n", "<CRLF>").Replace("\n", "<LF>").Replace("\r", "<CR>");
 
     public void TestEdit(int attackDelta, string target)
@@ -3378,6 +3507,16 @@ public class MainForm : Form
     public void TestRenderGraph(string path, int width, int height, int scrollX, int scrollY)
         => BuildingGraph.TestRender(path, width, height, scrollX, scrollY);
 
+    /// <summary>Draw the whole town picture, at whatever size it came out, into a file of its own.</summary>
+    public void TestRenderGraphFull(string path) => BuildingGraph.TestRenderFull(path);
+
+    /// <summary>Which engine really placed the current picture, for the screenshot log.</summary>
+    public string TestGraphEngineName() => BuildingGraph.EngineIsMsagl ? "msagl" : "hand";
+
+    /// <summary>Where every box of the current picture went, "name x,y,w,h" one per line, so a comparison
+    /// against the reference program can be made by numbers rather than by eye.</summary>
+    public string TestGraphBoxReport() => BuildingGraph.TestBoxReport();
+
     /// <summary>Hook: print where the picture of one town places its crossing arcs and junction dots
     /// ("townIndex:bit"), drawn into memory at the given size so the places match a saved picture.</summary>
     public string TestCrossMarks(string spec, int width, int height)
@@ -3431,15 +3570,16 @@ public class MainForm : Form
     }
 
     /// <summary>Hook: run the click of one box in the picture, so the automatic building of premises and the
-    /// demolition cascade run exactly as they do under the mouse ("townIndex:bit[:off]").</summary>
+    /// demolition cascade run exactly as they do under the mouse ("townIndex:bit[:off][:chain]").</summary>
     public string TestClickBuilding(string spec)
     {
         if (Sf == null) throw new InvalidOperationException("no savefile loaded");
-        var parts = spec.Split(':', 3);
-        if (parts.Length < 2) throw new InvalidOperationException("want townIndex:bit[:off], got " + spec);
+        var parts = spec.Split(':');
+        if (parts.Length < 2) throw new InvalidOperationException("want townIndex:bit[:off][:chain], got " + spec);
         TestSelectTown(int.Parse(parts[0]), 2);
         int bit = int.Parse(parts[1]);
-        bool on = parts.Length < 3 || parts[2] != "off";
+        bool on = !parts.Skip(2).Contains("off");
+        BuildingChainOnly.Checked = parts.Skip(2).Contains("chain");
         if (!GraphItems.Any(n => n.Bit == bit)) throw new InvalidOperationException("no box for bit " + bit);
         ApplyBuildingToggle(bit, on);
         // The picture has to follow the click, and the boxes it holds afterwards are part of what has to
@@ -3514,6 +3654,12 @@ public class MainForm : Form
         private VersionData? V;
         private long CountMax = uint.MaxValue;
         public Action? OnCommit;
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) Tips.Dispose();
+            base.Dispose(disposing);
+        }
 
         public ArmyEditor()
         {
@@ -3668,7 +3814,7 @@ public class MainForm : Form
         }
 
         // Row options menu, mirroring h3sed army.py make_item_menu: grade, set by town, swap, round.
-        private void OpenRowMenu(Button anchor, int row) { BuildRowMenu(row)?.Show(anchor, new Point(0, anchor.Height)); }
+        private void OpenRowMenu(Button anchor, int row) => ShowTransientMenu(BuildRowMenu(row), anchor);
 
         public string TestMenuLabels(int row)
         {

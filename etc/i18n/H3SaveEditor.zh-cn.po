@@ -618,6 +618,12 @@ msgstr "{0} | 版本 {1} | 英雄 {2} 名，城镇 {3} 个 | 保存于 {4}，{5}
 msgid "All the buildings of this town"
 msgstr "本城的全部建筑"
 
+msgid "Change only the selected building and its upgrade slot; leave other buildings unchanged"
+msgstr "仅更改所选建筑及其升级槽位；其他建筑保持原状"
+
+msgid "Building adds only lower stages in the same slot. Demolishing keeps other dependent buildings unchanged."
+msgstr "建造时仅补同槽位的较低等级；拆除时其他依赖该建筑的建筑保持原状。"
+
 msgid "The box inside each name is a checkbox: ticked means the building stands "
 "in the save. Click a box to build or demolish that building. The fill "
 "colour says what kind of building it is; the arrows and the frame of a "

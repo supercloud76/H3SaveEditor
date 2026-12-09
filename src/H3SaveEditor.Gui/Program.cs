@@ -143,8 +143,12 @@ static class Program
                     if (gp.Length == 5 && int.TryParse(gp[1], out int gw) && int.TryParse(gp[2], out int gh)
                         && int.TryParse(gp[3], out int gsx) && int.TryParse(gp[4], out int gsy))
                     {
-                        form.TestRenderGraph(gp[0], gw, gh, gsx, gsy);
-                        Diag("graph-shot: " + gp[0]);
+                        if (gw == 0 && gh == 0)
+                            form.TestRenderGraphFull(gp[0]);
+                        else
+                            form.TestRenderGraph(gp[0], gw, gh, gsx, gsy);
+                        Diag("graph-shot: " + gp[0] + " engine=" + form.TestGraphEngineName());
+                        Diag("graph-boxes: " + form.TestGraphBoxReport());
                     }
                 }
                 var treeEnv = Environment.GetEnvironmentVariable("H3SED_TOWN_TREE");
@@ -256,6 +260,7 @@ static class Program
                 for (int i = 0; i < 10; i++) { Application.DoEvents(); Thread.Sleep(50); }
                 // Simulate the user resizing/moving the window before closing.
                 form.Bounds = new Rectangle(120, 80, 1300, 900);
+                form.TestSetBuildingChainOnly(true);
                 for (int i = 0; i < 10; i++) { Application.DoEvents(); Thread.Sleep(50); }
                 form.Close();
             }
@@ -268,7 +273,7 @@ static class Program
             for (int i = 0; i < 10; i++) { Application.DoEvents(); Thread.Sleep(50); }
             Console.Error.WriteLine("restored: w=" + form2.Width + " h=" + form2.Height + " loc=" + form2.Location + " state=" + form2.WindowState +
                 " heroW=[" + string.Join(",", form2.TestHeroWidths()) + "]" +
-                " splitX=" + form2.TestSplitX());
+                " splitX=" + form2.TestSplitX() + " buildChainOnly=" + form2.TestBuildingChainOnlyChecked());
             form2.Close();
             Environment.Exit(0);
         }

@@ -40,7 +40,7 @@ public sealed class BuildingGraphView : Panel
     }
 
     /// <summary>One box: the building, how deep it sits in the chain of prerequisites, and what to show.</summary>
-    public sealed record Node(int Bit, int Level, string Name, bool Built, bool Picked, Kind Kind = Kind.Special);
+    public sealed record Node(int Bit, int Level, string Name, bool Built, bool Picked, Kind Kind = Kind.Special, string? FillHex = null, string MermaidClass = "");
 
     /// <summary>A box was clicked, with its building bit, so the caller can build or demolish that building.</summary>
     public event Action<int>? NodeClicked;
@@ -73,6 +73,40 @@ public sealed class BuildingGraphView : Panel
 
     private static Color EdgeOf(Kind kind) => ControlPaint.Dark(KindFill[(int)kind], 0.22f);
 
+    /// <summary>The rule-book fill colour of the box an arrow leaves from, or null when the graph
+    /// did not name one and the group colour has to stand in.</summary>
+    private string? FillOf(int bit) => Items.FirstOrDefault(n => n.Bit == bit)?.FillHex;
+
+    // A box or arrow wears the colour of the building it starts from: the exact rule-book hex when
+    // the Mermaid picture named one, and otherwise the default for that kind.
+    private static SolidBrush BrushOf(Node n) => HexBrush(n.FillHex) ?? KindBrush[(int)n.Kind];
+    private static Color PenOf(Node n) => ControlPaint.Dark(HexColour(n.FillHex) ?? KindFill[(int)n.Kind], 0.22f);
+
+    internal static Color HexColourPublic(string hex) => HexColour(hex) ?? Color.Gray;
+    internal static Color KindFillPublic(int kind) => KindFill[kind];
+
+    static Color? HexColour(string? hex)
+    {
+        if (hex is not { Length: 6 }) return null;
+        var digits = hex.Select(FromHex).ToArray();
+        if (digits.Any(d => d < 0)) return null;
+        return Color.FromArgb(digits[0] * 16 + digits[1],
+            digits[2] * 16 + digits[3], digits[4] * 16 + digits[5]);
+    }
+
+    static int FromHex(char c) => c >= (char)48 && c <= (char)57 ? c - (char)48
+        : c >= (char)97 && c <= (char)102 ? c - (char)97 + 10
+        : c >= (char)65 && c <= (char)70 ? c - (char)65 + 10 : -1;
+
+    static readonly Dictionary<string, SolidBrush> HexBrushes = new(StringComparer.Ordinal);
+    static SolidBrush? HexBrush(string? hex)
+    {
+        var c = HexColour(hex);
+        if (c == null) return null;
+        if (!HexBrushes.TryGetValue(hex!, out var b)) HexBrushes[hex!] = b = new SolidBrush(c.Value);
+        return b;
+    }
+
     // The process is DPI-aware, so this reads the real screen DPI, the way MainForm.DpiScale does, and it
     // is valid before the first window exists. The name avoids Scale, which would hide Control.Scale.
     private static readonly float DpiRatio = InitRatio();
@@ -83,11 +117,59 @@ public sealed class BuildingGraphView : Panel
         catch { return 1f; }
     }
 
-    private static int S(int designPx) => (int)Math.Round(designPx * DpiRatio);
+    internal static int S(int designPx) => (int)Math.Round(designPx * DpiRatio);
+
+    internal static float Sf(float designPx) => designPx * (float)DpiRatio;
 
     /// <summary>The checkbox in a box. It is the same size in every box so that the ticks line up down a
     /// column, which is how the eye reads at a glance which chains are already built.</summary>
     private static int CheckSize() => S(16);
+
+    /// <summary>The checkbox width for the other engine's measurer, which lives outside this class.</summary>
+    internal static int CheckSizePublic() => CheckSize();
+
+    // Which placement engine builds the picture. MSAGL is tried first when asked for with
+    // H3SED_GRAPH_ENGINE=msagl; on any failure the hand engine below still lays the picture out.
+    // H3SED_GRAPH_ENGINE picks the engine. The MSAGL build defaults to msagl; H3SED_GRAPH_ENGINE=hand
+    // switches this same executable back to the hand engine for comparison.
+    private static readonly bool UseMsagl =
+        Environment.GetEnvironmentVariable("H3SED_GRAPH_ENGINE") switch
+        {
+            "hand" => false,
+            "msagl" => true,
+            _ => DefaultMsagl,
+        };
+    const bool DefaultMsagl = true;
+
+    // Reference mode draws the MSAGL result as the standalone testdraw program does.
+    // does. The layout call uses the reference settings (fixed separations, Rectilinear routing, no
+    // same-kind vertical constraint), every edge keeps its raw MSAGL curve, and the picture paints those
+    // curves as routed - diagonals and rounded bends included, through any box they cross - with no hop
+    // arcs, no joint dots, and no trimming or flattening. The geometry test skips its rules in this mode.
+    // It is the default MSAGL drawing; H3SED_GRAPH_REF=0 retains the previous routing for comparison.
+    public static readonly bool GraphRefMode = Environment.GetEnvironmentVariable("H3SED_GRAPH_REF") != "0";
+
+    // The routed MSAGL curves of the last reference-mode layout; DrawPictureReference paints them.
+    // Set by the layout engine only when reference mode is on.
+    // DrawPictureReference paints them.
+    internal static List<RefEdgeCurve> MsaglRefCurves = new();
+
+    // The MSAGL frame the reference picture was laid out in: the bounding box of the layout and the
+    // shift that put it inside the margins. Drawing maps every curve through these so the lines land
+    // on the same pixels as the boxes.
+    internal static double MsaglRefScale = 1.0;
+    internal static double MsaglRefBboxLeft;
+    internal static double MsaglRefBboxTop;
+    internal static int MsaglRefShiftX;
+    internal static int MsaglRefHeadroom;
+    internal static Dictionary<int, Rectangle> MsaglRefBoxes = new();
+    internal static int MsaglRefCanvasHeight;
+
+    // Which engine really placed the picture last: true when MSAGL's result was accepted, false when the hand
+    // engine made it (asked for, or after MSAGL failed or had to drop an arrow). Tests read this.
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool EngineIsMsagl { get; private set; }
 
     private List<Node> Items = new();
     private List<(int From, int To)> Edges = new();
@@ -97,7 +179,10 @@ public sealed class BuildingGraphView : Panel
     private List<List<Point>> ArrowPaths = new();
     // The kind each arrow was drawn from, index for index with ArrowPaths. An arrow
     // wears the colour of the building it starts at, the way the rule-book charts do.
-    private List<Kind> ArrowKinds = new();
+    private List<string?> ArrowFills = new();
+    // The raw MSAGL curves behind an arrow, kept for reference mode: index for index with ArrowFills when
+    // the layout ran in that mode, empty otherwise.
+    internal List<Microsoft.Msagl.Core.Geometry.Curves.ICurve> MsaglCurves = new();
     // How wide the picture was made last time, so a test can check that the whole picture is centred.
     private int CanvasWidth;
     // The width the picture is measured against. That is the panel's own width, except in a test that
@@ -113,6 +198,9 @@ public sealed class BuildingGraphView : Panel
         DoubleBuffered = true;
         ResizeRedraw = true;
         AutoScroll = true;
+        // The picture can be wider and taller than the panel, and a scroll bar that only appears once
+        // Windows thinks the content overflows is easy to miss - the strip at the bottom right looked cut
+        // off with no way to reach it. Keeping both bars shown makes it obvious that the picture scrolls.
         BackColor = SystemColors.Window;
         // The picture is drawn by hand, so Windows moving the old screen content sideways when a scrollbar
         // is dragged is not enough: only the newly uncovered strip would be drawn, and the boxes the picture
@@ -141,6 +229,19 @@ public sealed class BuildingGraphView : Panel
         Invalidate();
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            BoldFace?.Dispose();
+            BoldFace = null;
+            MsaglRefBoxes.Clear();
+            MsaglRefCurves.Clear();
+            ItemsStatic.Clear();
+        }
+        base.Dispose(disposing);
+    }
+
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
@@ -160,10 +261,61 @@ public sealed class BuildingGraphView : Panel
     {
         Boxes = new Dictionary<int, Rectangle>();
         ArrowPaths = new List<List<Point>>();
-        ArrowKinds = new List<Kind>();
+        ArrowFills = new List<string?>();
+        EngineIsMsagl = false;
+        MsaglRefBoxes.Clear();
+        MsaglRefCurves.Clear();
         if (Items.Count == 0)
         {
             AutoScrollMinSize = new Size(0, 0);
+            return;
+        }
+
+        // KEEP shows every MSAGL route, so the result is accepted even with lines still crossing a box.
+        if (UseMsagl
+            && BuildingGraphLayoutMsagl.TryPlace(Items, Edges, Font, LayoutWidth, S, GraphRefMode,
+                   out var msBoxes, out var msPaths, out var msFills, out var msCanvas, out int msCanvasH, out var msDropped)
+            && (msDropped.Count == 0 || GraphRefMode || EnvFlag("H3SED_MSAGL_KEEP")))
+        {
+            EngineIsMsagl = true;
+            Boxes = msBoxes;
+            ArrowPaths = msPaths;
+            ArrowFills = msFills;
+            CanvasWidth = msCanvas;
+            // The rows the weighing reads are rebuilt from where MSAGL put the boxes: same top is one
+            // row, read left to right. The swap loop belongs to the hand engine and is skipped here.
+            var msByBit = Items.ToDictionary(n => n.Bit);
+            var msRows = new SortedDictionary<int, List<int>>();
+            var bandTops = Boxes.Values.Select(r => r.Y).Distinct().OrderBy(y => y).ToList();
+            foreach (var kv in Boxes.OrderBy(k => k.Value.Y).ThenBy(k => k.Value.X))
+            {
+                int band = bandTops.IndexOf(kv.Value.Y);
+                if (!msRows.TryGetValue(band, out var list)) msRows[band] = list = new List<int>();
+                list.Add(kv.Key);
+            }
+            Levels = msRows.Keys.ToList();
+            Rows = msRows;
+            NodesByBit = msByBit;
+            // In reference mode the boxes stay in their design-unit frame; scale them to screen
+            // pixels here, once, so the picture, its scrollbars and its click targets agree.
+            if (GraphRefMode)
+            {
+                foreach (var msKey in Boxes.Keys.ToList())
+                {
+                    var mb = Boxes[msKey];
+                    MsaglRefBoxes[msKey] = new Rectangle((int)Math.Round(mb.X * MsaglRefScale), (int)Math.Round(mb.Y * MsaglRefScale),
+                        (int)Math.Round(mb.Width * MsaglRefScale), (int)Math.Round(mb.Height * MsaglRefScale));
+                }
+                Boxes = new Dictionary<int, Rectangle>(MsaglRefBoxes);
+            }
+            int bottom = Boxes.Values.Count == 0 ? 0 : Boxes.Values.Max(r => r.Bottom);
+            if (GraphRefMode) bottom = msCanvasH;
+            if (GraphRefMode)
+                MsaglRefCanvasHeight = Math.Max(msCanvasH,
+                    Boxes.Count == 0 ? 0 : Boxes.Values.Max(r => r.Bottom));
+            var msNeeded = new Size(msCanvas, Math.Max(0, bottom + S(14)));
+            if (AutoScrollMinSize != msNeeded) AutoScrollMinSize = msNeeded;
+            ForceBars(msNeeded);
             return;
         }
 
@@ -588,7 +740,7 @@ public sealed class BuildingGraphView : Panel
             // The boxes and the arrows belong to the order being tried, so a new try starts from nothing:
             // leaving the lines of the try before on the picture is what made the picture look tangled.
             ArrowPaths = new List<List<Point>>();
-            ArrowKinds = new List<Kind>();
+            ArrowFills = new List<string?>();
             foreach (var (from, to) in routes)
             {
                 var path = new List<Point>();
@@ -645,13 +797,14 @@ public sealed class BuildingGraphView : Panel
                     }
                 }
                 ArrowPaths.Add(path);
-                ArrowKinds.Add(Items.First(n => n.Bit == from).Kind);
+                ArrowFills.Add(FillOf(from));
             }
 
             var needed = new Size(canvas, Math.Max(0, bottom + headroom));
             // Writing the scroll size makes Windows move the scroll thumb, so writing it when nothing changed is
             // what makes a thumb being dragged jump around. Only write it when the picture really changed size.
             if (AutoScrollMinSize != needed) AutoScrollMinSize = needed;
+        ForceBars(needed);
         }
 
         // The rows as they stand are handed to the measuring below, which reads them from these
@@ -735,6 +888,9 @@ public sealed class BuildingGraphView : Panel
         {
             var path = drawn[d];
             for (int i = 0; i + 1 < path.Count; i++)
+                if (path[i].X != path[i + 1].X && path[i].Y != path[i + 1].Y)
+                    faults.Add("arrow_part_is_diagonal seg " + path[i].X + "," + path[i].Y + " to " + path[i + 1].X + "," + path[i + 1].Y);
+            for (int i = 0; i + 1 < path.Count; i++)
                 foreach (var r in placed)
                     if (ThroughBox(path[i], path[i + 1], r))
                     {
@@ -771,6 +927,62 @@ public sealed class BuildingGraphView : Panel
     }
 
 
+    // The bars AutoScroll brings up only appear when the content overflows, and they vanish again the
+    // moment it does not - the picture looked cut off at the bottom right with nothing to drag. These
+    // keep both bars visible whenever the picture is bigger than the panel, whatever AutoScroll thinks.
+    private bool AlwaysHScroll, AlwaysVScroll;
+    private void ForceBars(Size needed)
+    {
+        int w = ClientSize.Width, h = ClientSize.Height;
+        var wantH = new Size(Math.Max(0, needed.Width - w), 0);
+        var wantV = new Size(0, Math.Max(0, needed.Height - h));
+        bool nh = needed.Width > w, nv = needed.Height > h;
+        if (nh == AlwaysHScroll && nv == AlwaysVScroll) return;
+        AlwaysHScroll = nh; AlwaysVScroll = nv;
+        ApplyForcedBars();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        // WM_HSCROLL = 0x0114, WM_VSCROLL = 0x0115: AutoScroll turns the bars off again as soon as it
+        // recomputes its scroll area, so the flags are put back right after each of those messages.
+        if ((m.Msg == 0x0114 || m.Msg == 0x0115) && (AlwaysHScroll || AlwaysVScroll))
+            ApplyForcedBars();
+    }
+
+    private void ApplyForcedBars()
+    {
+        const int GWL_STYLE = -16, WS_HSCROLL = 0x00100000, WS_VSCROLL = 0x00200000;
+        var old = GetWindowLong(Handle, GWL_STYLE);
+        var style = old;
+        if (AlwaysHScroll) style |= WS_HSCROLL; else style &= ~WS_HSCROLL;
+        if (AlwaysVScroll) style |= WS_VSCROLL; else style &= ~WS_VSCROLL;
+        if (style != old)
+        {
+            SetWindowLong(Handle, GWL_STYLE, style);
+            ResizeScrollBars();
+        }
+    }
+
+    private void ResizeScrollBars()
+    {
+        const int SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004,
+                  SWP_FRAMECHANGED = 0x0020, SWP_NOACTIVATE = 0x0010;
+        SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+            SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter,
+        int X, int Y, int cx, int cy, uint uFlags);
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -788,6 +1000,11 @@ public sealed class BuildingGraphView : Panel
     /// stayed where they were.</summary>
     private void DrawPicture(Graphics g, int dx, int dy)
     {
+        if (GraphRefMode && EngineIsMsagl)
+        {
+            DrawPictureReference(g, dx, dy);
+            return;
+        }
         if (Items.Count == 0)
         {
             var area = new Rectangle(S(12), S(10), Math.Max(S(60), ClientSize.Width - S(24)), S(80));
@@ -834,7 +1051,7 @@ public sealed class BuildingGraphView : Panel
         LastDrawnDots.Clear();
         foreach (var j in dots) LastDrawnDots.Add((j.X, j.Y, dotR));
         for (int i = 0; i < ArrowPaths.Count; i++)
-            Arrow(g, drawn[i], ownArcs[i], allArcs, ArrowKinds[i]);
+            Arrow(g, drawn[i], ownArcs[i], allArcs, ArrowFills[i]);
         foreach (var n in Items)
         {
             if (!Boxes.TryGetValue(n.Bit, out var box)) continue;
@@ -842,8 +1059,8 @@ public sealed class BuildingGraphView : Panel
             // The fill says what kind of building this is and nothing else; the box inside it is a checkbox,
             // which is what says whether it stands in the save. The picked box keeps a thick dark edge so it
             // can still be found after a click.
-            g.FillRectangle(KindBrush[(int)n.Kind], r);
-            using var edge = new Pen(n.Picked ? PickColour : EdgeOf(n.Kind),
+            g.FillRectangle(BrushOf(n), r);
+            using var edge = new Pen(n.Picked ? PickColour : PenOf(n),
                 n.Picked ? Math.Max(2, S(2)) : Math.Max(1, S(1)));
             g.DrawRectangle(edge, r.X, r.Y, r.Width - 1, r.Height - 1);
 
@@ -876,6 +1093,171 @@ public sealed class BuildingGraphView : Panel
             g.FillEllipse(Brushes.Black, j.X - dotR, j.Y - dotR, 2 * dotR, 2 * dotR);
     }
 
+    /// <summary>Draw the picture the way the reference program does: every edge is painted as MSAGL routed
+    /// it, in the colour of the building it leaves from, with an open V arrowhead at the tip; then the boxes
+    /// go on top. No hop arcs, no joint dots, and nothing trimmed or flattened first.</summary>
+    private void DrawPictureReference(Graphics g, int dx, int dy)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        ItemsStatic.Clear();
+        foreach (var n in Items) ItemsStatic[n.Bit] = n;
+        for (int i = 0; i < MsaglRefCurves.Count; i++)
+            DrawEdgeReference(g, MsaglRefCurves[i], dx, dy);
+        const float referenceScale = 1.25f;
+        int pad = (int)Math.Round(10 * referenceScale), side = (int)Math.Round(16 * referenceScale);
+        using var referenceFont = new Font("Arial", 14.5f * referenceScale, FontStyle.Bold, GraphicsUnit.Pixel);
+        foreach (var n in Items)
+        {
+            if (!MsaglRefBoxes.TryGetValue(n.Bit, out var box)) continue;
+            var r = new Rectangle(box.X + dx, box.Y + dy, box.Width, box.Height);
+            g.FillRectangle(BrushOf(n), r);
+            using var edge = new Pen(n.Picked ? PickColour : PenOf(n),
+                n.Picked ? Math.Max(2, S(2)) : Math.Max(1, S(1)));
+            g.DrawRectangle(edge, r.X, r.Y, r.Width - 1, r.Height - 1);
+            var check = new Rectangle(r.X + pad, r.Y + (r.Height - side) / 2, side, side);
+            g.FillRectangle(CheckFaceBrush, check);
+            g.DrawRectangle(CheckEdgePen, check.X, check.Y, check.Width - 1, check.Height - 1);
+            if (n.Built)
+            {
+                using var mark = new Pen(Color.FromArgb(20, 90, 30), Math.Max(2f, side / 6f))
+                { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                var markPoints = new[]
+                {
+                    new Point(check.X + side / 5, check.Y + side / 2),
+                    new Point(check.X + side * 2 / 5, check.Y + side * 3 / 4),
+                    new Point(check.X + side * 4 / 5, check.Y + side / 5),
+                };
+                g.DrawLines(mark, markPoints);
+            }
+            int textX = check.Right + (int)Math.Round(8 * referenceScale);
+            var text = new Rectangle(textX, r.Y, Math.Max(0, r.Right - textX), r.Height);
+            TextRenderer.DrawText(g, n.Name, referenceFont, text,
+                SystemColors.WindowText,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+        }
+    }
+
+    /// <summary>One edge in the reference style: the curve's own segments - straight lines and true Bezier
+    /// bends - stroked in the source colour, then an open V at the arrowhead tip like the reference draws.</summary>
+    private static void DrawEdgeReference(Graphics g, RefEdgeCurve edge, int dx, int dy)
+    {
+        var curve = edge.Curve;
+        if (curve == null || curve.Length <= 0) return;
+        var color = RefEdgeColour(edge.FromBit);
+        // The reference program paints the routed curve itself with Skia: a miter-joined stroke of the
+        // source colour, and Bezier bends drawn as real curves. GDI+ GraphicsPath takes the same thing -
+        // lines go in as line segments, each Bezier as one AddBezier - so an arc keeps its round shape
+        // instead of collapsing into the corners of the polyline that used to approximate it.
+        using var path = new System.Drawing.Drawing2D.GraphicsPath
+        {
+            FillMode = System.Drawing.Drawing2D.FillMode.Winding,
+        };
+        var start = ToScreenRef(curve.Start, dx, dy);
+        path.StartFigure();
+        path.AddLine(start, start);
+        AppendCurveReference(path, curve, dx, dy);
+        using var pen = new Pen(color, (float)(2.4 * MsaglRefScale))
+        {
+            LineJoin = System.Drawing.Drawing2D.LineJoin.Miter,
+            MiterLimit = 8f,
+        };
+        g.DrawPath(pen, path);
+
+        // The arrowhead matches the reference DrawArrowHead: the line stops at the head base and a filled
+        // dart - tip, two barbs, an inner notch - points along the curve end direction.
+        var tipPt = ToScreenRef(edge.Tip, dx, dy);
+        var tail = ToScreenRef(edge.Tail, dx, dy);
+        float vx = tipPt.X - tail.X, vy = tipPt.Y - tail.Y;
+        float len = (float)Math.Sqrt(vx * vx + vy * vy);
+        if (len < 0.01f) return;
+        vx /= len; vy /= len;
+        float ux = -vy, uy = vx;
+        float alen = ArrowLen(edge), ahalf = alen / 2f;
+        var baseC = new PointF(tipPt.X - vx * alen, tipPt.Y - vy * alen);
+        g.DrawLine(pen, tail, baseC);
+        using var dart = new System.Drawing.Drawing2D.GraphicsPath();
+        dart.AddPolygon(new[]
+        {
+            tipPt,
+            new PointF(baseC.X + ux * ahalf, baseC.Y + uy * ahalf),
+            new PointF(baseC.X + vx * (float)(2.5 * MsaglRefScale), baseC.Y + vy * (float)(2.5 * MsaglRefScale)),
+            new PointF(baseC.X - ux * ahalf, baseC.Y - uy * ahalf),
+        });
+        using var arrowBrush = new SolidBrush(color);
+        g.FillPath(arrowBrush, dart);
+    }
+
+    // The MSAGL frame maps to the screen through the recorded transform: x grows right, y grows up,
+    // so the y of every point is flipped around the layout bounding-box top before the margin shift.
+    private static PointF ToScreenRef(Microsoft.Msagl.Core.Geometry.Point p, int dx, int dy)
+    {
+        double sx = (p.X - MsaglRefBboxLeft) * MsaglRefScale + MsaglRefShiftX;
+        double sy = (MsaglRefBboxTop - p.Y) * MsaglRefScale + MsaglRefHeadroom;
+        return new PointF((float)sx + dx, (float)sy + dy);
+    }
+
+    /// <summary>Walk an MSAGL curve into a GraphicsPath the way the reference program walks it into an
+    /// SKPath: compounds recurse, lines and polyline vertices become line segments, Beziers become one
+    /// AddBezier each, and an ellipse - rare, only where the router rounds something - is stepped off in
+    /// eight pieces like the reference does.</summary>
+    private static void AppendCurveReference(System.Drawing.Drawing2D.GraphicsPath path,
+        Microsoft.Msagl.Core.Geometry.Curves.ICurve seg, int dx, int dy)
+    {
+        switch (seg)
+        {
+        case Microsoft.Msagl.Core.Geometry.Curves.Curve compound:
+            foreach (var sub in compound.Segments) AppendCurveReference(path, sub, dx, dy);
+            break;
+        case Microsoft.Msagl.Core.Geometry.Curves.LineSegment line:
+            path.AddLine(path.GetLastPoint(), ToScreenRef(line.End, dx, dy));
+            break;
+        case Microsoft.Msagl.Core.Geometry.Curves.CubicBezierSegment bez:
+            path.AddBezier(ToScreenRef(bez.Start, dx, dy), ToScreenRef(bez.B(1), dx, dy),
+                ToScreenRef(bez.B(2), dx, dy), ToScreenRef(bez.B(3), dx, dy));
+            break;
+        case Microsoft.Msagl.Core.Geometry.Curves.Polyline poly:
+            foreach (var q in poly.Skip(1)) path.AddLine(path.GetLastPoint(), ToScreenRef(q, dx, dy));
+            break;
+        case Microsoft.Msagl.Core.Geometry.Curves.Ellipse el:
+            const int steps = 8;
+            for (int i = 1; i <= steps; i++)
+            {
+                double t = el.ParStart + (el.ParEnd - el.ParStart) * i / steps;
+                path.AddLine(path.GetLastPoint(), ToScreenRef(el[Math.Min(t, el.ParEnd)], dx, dy));
+            }
+            break;
+        default:
+            if (seg != null && seg.Length > 0)
+            {
+                int n = Math.Max(8, (int)Math.Ceiling(seg.Length / 2.5));
+                for (double par = seg.ParStart, st = (seg.ParEnd - seg.ParStart) / n;
+                     par <= seg.ParEnd + 1e-9; par += st)
+                    path.AddLine(path.GetLastPoint(), ToScreenRef(seg[Math.Min(par, seg.ParEnd)], dx, dy));
+            }
+            break;
+        }
+    }
+
+    /// <summary>The colour a reference-mode edge wears: the rule-book fill of the building it leaves from,
+    /// exactly as that box is filled. The reference program colours an edge by its source node's class.</summary>
+    // The arrowhead length in screen pixels: the distance from where the routed line stops to
+    // where the arrow tip sits, both read through the same frame transform the curves use.
+    private static float ArrowLen(RefEdgeCurve edge)
+    {
+        var t = ToScreenRef(edge.Tail, 0, 0);
+        var i = ToScreenRef(edge.Tip, 0, 0);
+        return (float)Math.Sqrt((i.X - t.X) * (i.X - t.X) + (i.Y - t.Y) * (i.Y - t.Y));
+    }
+
+    private static Color RefEdgeColour(int nodeBit) =>
+        ItemsStatic.TryGetValue(nodeBit, out var n) ? HexColour(n.FillHex) ?? KindFill[(int)n.Kind] : EdgeOf(Kind.Special);
+
+    // The buildings of the picture that is being drawn, looked up by bit. Reference mode needs it because an
+    // edge knows only the bit it starts from, while its colour has to match that box's fill.
+    private static readonly Dictionary<int, Node> ItemsStatic = new();
+
+
+
     /// <summary>The arcs the last drawn picture placed: centre point and radius. Only read by tests;
     /// an automatic check uses it to verify in the saved picture that no line runs under an arc.</summary>
     private readonly List<(int X, int Y, int R)> LastDrawnArcs = new();
@@ -886,6 +1268,14 @@ public sealed class BuildingGraphView : Panel
 
     /// <summary>Hook: name the width the picture should be measured against. The panel's own width is used
     /// otherwise; see TestWidth for why a test has to say it instead.</summary>
+    /// <summary>Hook: box positions of the last layout, for a numeric comparison with the reference program.</summary>
+    public string TestBoxReport()
+    {
+        var byBit = Items.ToDictionary(n => n.Bit);
+        return string.Join("\\n", Boxes.OrderBy(k => k.Value.Y).ThenBy(k => k.Value.X)
+            .Select(kv => kv.Value.X + "," + kv.Value.Y + "," + kv.Value.Width + "," + kv.Value.Height + " " + byBit[kv.Key].Name));
+    }
+
     public void TestPanelWidth(int width)
     {
         TestWidth = width > 0 ? width : null;
@@ -911,6 +1301,45 @@ public sealed class BuildingGraphView : Panel
             bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
     }
 
+    /// <summary>Hook: draw the whole picture, however tall it is, into a file of its own. The reference-mode
+    /// shots need this because MSAGL's fixed aspect ratio makes the picture taller than any panel; clipping it
+    /// to a window height would hide half of it.</summary>
+    public void TestRenderFull(string? path)
+    {
+        // The routes MSAGL routed can run outside the boxes' own bounds - a line that leaves the root at an
+        // angle wanders wide of it - so the picture is measured by everything in it, not just the boxes.
+        if (GraphRefMode && EngineIsMsagl)
+        {
+            // Reference mode draws from the design-space curves, so the picture height comes from the
+            // layout instead of the sampled polylines; the lines can run below the lowest box.
+            int rw = Math.Max(1, CanvasWidth);
+            using var rbmp = new Bitmap(rw, Math.Max(1, MsaglRefCanvasHeight + S(24)));
+            using (var rg = Graphics.FromImage(rbmp))
+            {
+                rg.Clear(BackColor);
+                DrawPicture(rg, 0, 0);
+            }
+            if (!string.IsNullOrEmpty(path))
+                rbmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            return;
+        }
+        int w = Math.Max(1, CanvasWidth);
+        int left = Boxes.Count == 0 ? 0 : Math.Min(Boxes.Values.Min(r => r.X), ArrowPaths.SelectMany(p => p.Select(q => q.X)).DefaultIfEmpty(w).Min());
+        int right = Boxes.Count == 0 ? w : Math.Max(Boxes.Values.Max(r => r.Right), ArrowPaths.SelectMany(p => p.Select(q => q.X)).DefaultIfEmpty(0).Max());
+        int bottom = Boxes.Count == 0 ? 0 : Math.Max(Boxes.Values.Max(r => r.Bottom), ArrowPaths.SelectMany(p => p.Select(q => q.Y)).DefaultIfEmpty(0).Max());
+        w = Math.Max(w, right + S(24));
+        int h = Math.Max(1, bottom + S(24));
+        if (left < 0) w += -left;
+        using var bmp = new Bitmap(w, h);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(BackColor);
+            DrawPicture(g, Math.Min(0, left), 0);
+        }
+        if (!string.IsNullOrEmpty(path))
+            bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     /// <summary>Hook: name every arc and junction dot the picture places, as "arc x,y,r" and "dot x,y,r"
     /// lines. The picture is drawn into memory at the named size first, so the positions are exactly
     /// the ones a saved picture of the same size holds, and a check can look at each one in that file.</summary>
@@ -928,12 +1357,12 @@ public sealed class BuildingGraphView : Panel
     /// arrow crosses a flat part of this one, the flat line breaks into a lone half-circle over it,
     /// so a crossing reads as a crossing and never as a joint, and no flat line is left running
     /// through an arc even when two arrows lie along one stretch of it.</summary>
-    private static void Arrow(Graphics g, List<Point> path, List<Point> ownArcs, List<Point> allArcs, Kind kind)
+    private static void Arrow(Graphics g, List<Point> path, List<Point> ownArcs, List<Point> allArcs, string? fillHex)
     {
         if (path.Count < 2) return;
         var points = path.ToArray();
         if (points.Length < 2) return;
-        using var pen = new Pen(EdgeOf(kind), Math.Max(1, S(1)));
+        using var pen = new Pen(fillHex != null ? ControlPaint.Dark(HexColour(fillHex)!.Value, 0.22f) : EdgeOf(Kind.Special), Math.Max(1, S(1)));
         int r = Math.Max(3, S(4));
         // A flat part must not run through an arc that stands on it, so the stretches the arcs
         // occupy are taken away from the line before it is drawn. Those stretches are kept as
@@ -1039,12 +1468,17 @@ public sealed class BuildingGraphView : Panel
         // The picture is placed in content coordinates, so the click has to be moved the same way.
         var p = new Point(e.X - AutoScrollPosition.X, e.Y - AutoScrollPosition.Y);
         foreach (var n in Items)
-            if (Boxes.TryGetValue(n.Bit, out var r) && r.Contains(p))
+            if ((GraphRefMode && EngineIsMsagl ? MsaglRefBoxes : Boxes).TryGetValue(n.Bit, out var r) && r.Contains(p))
             {
                 NodeClicked?.Invoke(n.Bit);
                 return;
             }
     }
+
+    /// <summary>Whether an environment variable is set to anything, which is how the test switches of the
+    /// engines and the keeping of a layout with dropped lines are turned on and off.</summary>
+    private static bool EnvFlag(string name) =>
+        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name));
 
     /// <summary>Say whether the layout just worked out is the one the picture is meant to show: boxes apart
     /// from each other, no arrow running through a box, and the whole picture centred in the panel. The two
@@ -1061,7 +1495,7 @@ public sealed class BuildingGraphView : Panel
             for (int k = i + 1; k < placed.Count; k++)
                 if (placed[i].IntersectsWith(placed[k])) faults.Add("boxes_overlap");
         var measure = MeasurePicture();
-        faults.AddRange(measure.Faults);
+        if (!GraphRefMode) faults.AddRange(measure.Faults);
 
         // Centring is done for the picture as a whole, so that is what is checked, and a few pixels either
         // way is not worth a complaint: the odd box is a pixel wider than another because of its letters.
@@ -1072,7 +1506,7 @@ public sealed class BuildingGraphView : Panel
         var shape = " layout " + string.Join(",", Items.OrderBy(n => n.Level).Select(n => n.Bit + ":" + n.Level))
             + " edges " + string.Join(",", Edges.Select(e => e.From + ">" + e.To));
         return faults.Count == 0
-            ? "ok boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " turns=" + measure.Turns +
+            ? (EngineIsMsagl ? "ok msagl" : "ok hand") + " boxes=" + placed.Count + " arrows=" + ArrowPaths.Count + " turns=" + measure.Turns +
               " crossings=" + measure.Crossings + " width=" + CanvasWidth + " panel=" + LayoutWidth
             : string.Join(" ", faults.Distinct()) + " boxes=" + placed.Count + shape;
     }
